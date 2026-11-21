@@ -54,7 +54,7 @@ echo
 echo "Assertions"
 
 # --- the cap race -----------------------------------------------------------
-Q -c "update public.variants set reserve_cap=1, stock_count=1 where id='variant-01-tee-xs';" >/dev/null
+Q -c "update public.variants set stock_count=1 where id='variant-01-tee-xs';" >/dev/null
 Q >/dev/null <<'SQL'
 insert into app.customers (id,email) values
  ('11111111-1111-1111-1111-111111111111','a@e.com'),
@@ -68,7 +68,7 @@ Q -c "select (app.reserve_piece('bbbbbbbb-0000-0000-0000-000000000002')).status;
 wait
 RESULTS="$(cat "$RUNDIR/a" "$RUNDIR/b" | sort | tr '\n' ' ' | xargs)"
 check "two tabs, last piece: one wins one is refused" "$RESULTS" "allocated cap_full"
-check "reserved_count did not exceed the cap" "$(Q -c "select reserved_count from public.variants where id='variant-01-tee-xs';")" "1"
+check "reserved_count did not exceed stock" "$(Q -c "select reserved_count from public.variants where id='variant-01-tee-xs';")" "1"
 
 W=$(Q -c "select id from app.reservations where piece_number is not null limit 1;")
 check "replayed reserve_piece is idempotent" "$(Q -c "select (app.reserve_piece('$W')).status;")" "already_allocated"
@@ -210,7 +210,7 @@ check "XXL is a size once listed" "$(Q -c "select count(*) from public.variants 
 DUP=$(Q -c "insert into public.variants (id,product_id,sku,size) values ('v-dup','product-01-tee','RW-D01-TEE-XXL2','XXL');" 2>&1 | grep -c 'duplicate key' || true)
 check "one variant per product, colour and size" "$DUP" "1"
 check "stock adjusts with a movement" "$(Q -c "select app.adjust_stock('variant-01-tee-xxl', 3, 'restock', 'batch 2', 'test');")/$(Q -c "select count(*) from app.stock_movements where variant_id='variant-01-tee-xxl';")" "5/1"
-BELOW=$(Q -c "update public.variants set reserve_cap=2, reserved_count=2 where id='variant-01-tee-xxl'; select app.adjust_stock('variant-01-tee-xxl', -4, 'damaged', null, 'test');" 2>&1 | grep -c 'cannot go below' || true)
+BELOW=$(Q -c "update public.variants set reserved_count=2 where id='variant-01-tee-xxl'; select app.adjust_stock('variant-01-tee-xxl', -4, 'damaged', null, 'test');" 2>&1 | grep -c 'cannot go below' || true)
 check "stock never drops below what is reserved" "$BELOW" "1"
 check "order lines snapshot size and tax" "$(Q -c "select variant_snapshot||'/'||hsn_snapshot||'/'||gst_rate_snapshot from app.order_lines limit 1;")" "M/6109/5.00"
 

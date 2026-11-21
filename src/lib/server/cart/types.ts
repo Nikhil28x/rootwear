@@ -36,8 +36,22 @@ export type StoredCart = {
 export type StoredCartLine = {
 	readonly variantId: string;
 	readonly quantity: number;
-	/** §10: the cart-reservation window, released automatically on expiry. */
+	/**
+	 * Last time the shopper touched this line, plus CART_HOLD_MINUTES. Holds
+	 * NO stock: stock is taken only when the order is placed. Read by the
+	 * admin carts screen and the abandoned-cart reminders, nothing else.
+	 */
 	readonly heldUntilMs: number;
+};
+
+/** One idempotency key's units of one variant, held by a cart's own unpaid order. */
+export type CartPendingHold = {
+	readonly key: string;
+	readonly variantId: string;
+	readonly productId: string;
+	readonly units: number;
+	/** Of `units`, how many were priced as founder's pieces. */
+	readonly offerUnits: number;
 };
 
 /** 'offer' is a founder's price (0036): the first few pieces at launch. */
@@ -152,6 +166,12 @@ export type CommitOutcome = {
 	readonly orderId: string | null;
 	readonly publicToken: string | null;
 	readonly orderNumber: string | null;
+	/**
+	 * The order was placed but its coupon would not redeem (another order
+	 * took the last use, or the code lapsed between cart and commit). The
+	 * order stands at full price; the caller must not take payment for it.
+	 */
+	readonly couponRefused?: boolean;
 };
 
 export type OrderLineRecord = {

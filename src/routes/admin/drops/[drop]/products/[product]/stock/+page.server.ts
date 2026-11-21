@@ -5,7 +5,6 @@ import { actorLabel, staffActor } from '$lib/server/admin/session';
 import {
 	CatalogueError,
 	findProduct,
-	setReserveCap,
 	setStock,
 	STOCK_REASONS,
 	SYSTEM_STOCK_REASONS,
@@ -51,10 +50,8 @@ export const actions: Actions = {
 		let changed = 0;
 		for (const variant of found.product.variants) {
 			const stockRaw = form.get(`stock_${variant.id}`);
-			const capRaw = form.get(`cap_${variant.id}`);
 			if (stockRaw === null) continue;
 			const stock = Number(stockRaw);
-			const cap = Number(capRaw);
 			const label = `${variant.sku}`;
 			try {
 				if (stock !== variant.stock) {
@@ -65,10 +62,6 @@ export const actions: Actions = {
 						note,
 						actor: actorLabel(actor)
 					});
-					changed++;
-				}
-				if (capRaw !== null && cap !== variant.reserveCap) {
-					await setReserveCap({ variantId: variant.id, cap, actor: actorLabel(actor) });
 					changed++;
 				}
 			} catch (err) {

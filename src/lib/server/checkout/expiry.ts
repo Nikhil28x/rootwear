@@ -1,5 +1,5 @@
 import { cartRepository } from '$lib/server/cart';
-import { orderPaymentWindowMs } from '$lib/server/env';
+import { orderExpiryCutoffMs } from '$lib/server/env';
 
 /**
  * Unpaid orders give their stock back (supabase/migrations/0020).
@@ -26,7 +26,7 @@ export async function expireUnpaidOrders({ force = false } = {}): Promise<number
 	lastSweepMs = now;
 
 	try {
-		const expired = await cartRepository.expireUnpaidOrders(orderPaymentWindowMs());
+		const expired = await cartRepository.expireUnpaidOrders(orderExpiryCutoffMs());
 		if (expired > 0) console.info(`[checkout] expired ${expired} unpaid order(s)`);
 		return expired;
 	} catch (cause) {

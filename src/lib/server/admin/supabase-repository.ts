@@ -91,7 +91,6 @@ type VariantRow = {
 	sku: string;
 	size: Size;
 	stock_count: number;
-	reserve_cap: number;
 	reserved_count: number;
 };
 
@@ -187,9 +186,7 @@ async function loadCatalogue(): Promise<{
 			)
 			.order('launch_instant', { ascending: false }),
 		client.from('products').select('id, drop_id, name'),
-		client
-			.from('variants')
-			.select('id, product_id, sku, size, stock_count, reserve_cap, reserved_count')
+		client.from('variants').select('id, product_id, sku, size, stock_count, reserved_count')
 	]);
 
 	if (dropsRes.error) throw new Error(`admin drops read failed: ${dropsRes.error.message}`);
@@ -309,8 +306,7 @@ export const supabaseAdminRepository: AdminRepository = {
 					cut: remaining + variant.reserved_count + sold,
 					reserved: variant.reserved_count,
 					sold,
-					remaining,
-					reserveCap: variant.reserve_cap
+					remaining
 				};
 			});
 
@@ -804,23 +800,6 @@ export const supabaseAdminRepository: AdminRepository = {
 		});
 	},
 
-	async setVariantStock({ variantId, stockCount, reserveCap, actor }) {
-		if (stockCount < 0 || reserveCap < 0) {
-			throw new Error('Stock and cap must be zero or greater.');
-		}
-		// The variants_reserved_within_stock and variants_reserved_within_cap
-		// constraints are the real guard; this is the readable error.
-		const { error } = await getCatalogueClient()
-			.from('variants')
-			.update({ stock_count: stockCount, reserve_cap: reserveCap })
-			.eq('id', variantId);
-		if (error) throw new Error(`stock write failed: ${error.message}`);
-		await writeAudit(actor, `stock ${stockCount} / cap ${reserveCap}`, 'variant', variantId, {
-			stockCount,
-			reserveCap
-		});
-	},
-
 	async listOrders(filter): Promise<AdminOrderSummary[]> {
 		const service = getServiceClient();
 		let query = service
@@ -1293,7 +1272,6 @@ function toDropRow(
 				sku: v.sku,
 				size: v.size,
 				stockCount: v.stock_count,
-				reserveCap: v.reserve_cap,
 				reservedCount: v.reserved_count
 			})),
 		legalTransitions: legalTransitionsFrom(drop.state)

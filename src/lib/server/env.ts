@@ -87,6 +87,18 @@ export function orderPaymentWindowMs(): number {
 }
 
 /**
+ * How long past its payment window an unpaid order is left before the sweep
+ * cancels it. The payment screen closes AT the window, but a UPI approval or
+ * card 3-D Secure step started just before it can capture a little after;
+ * cancelling in that gap turns a real payment into a refund. A quarter of
+ * the window, at most two minutes.
+ */
+export function orderExpiryCutoffMs(): number {
+	const windowMs = orderPaymentWindowMs();
+	return windowMs + Math.min(120_000, Math.round(windowMs / 4));
+}
+
+/**
  * RW-046 — one environment variable switches the catalogue between the mock
  * fixtures and Postgres, with no other code change.
  */

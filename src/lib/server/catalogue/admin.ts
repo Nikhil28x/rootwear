@@ -43,7 +43,6 @@ export type AdminVariant = {
 	readonly size: string;
 	readonly colourwayId: string | null;
 	readonly stock: number;
-	readonly reserveCap: number;
 	readonly reserved: number;
 	/** Pieces on orders past payment. */
 	readonly sold: number;
@@ -186,7 +185,6 @@ type VariantRow = {
 	size: string;
 	colourway_id: string | null;
 	stock_count: number;
-	reserve_cap: number;
 	reserved_count: number;
 };
 
@@ -306,7 +304,6 @@ function toProduct(
 			size: v.size,
 			colourwayId: v.colourway_id,
 			stock: v.stock_count,
-			reserveCap: v.reserve_cap,
 			reserved: v.reserved_count,
 			sold: sold.get(v.id) ?? 0,
 			inUse: used.has(v.id)
@@ -399,9 +396,7 @@ async function loadDrops(filter: { slug?: string; id?: string }): Promise<AdminD
 		? await Promise.all([
 				catalogue
 					.from('variants')
-					.select(
-						'id, product_id, sku, size, colourway_id, stock_count, reserve_cap, reserved_count'
-					)
+					.select('id, product_id, sku, size, colourway_id, stock_count, reserved_count')
 					.in('product_id', productIds),
 				catalogue
 					.from('colourways')
@@ -1118,8 +1113,7 @@ async function createVariants(
 				sku: buildSku(number, product.styleCode, size, colour?.code ?? null),
 				size,
 				colourway_id: colourId,
-				stock_count: 0,
-				reserve_cap: 0
+				stock_count: 0
 			}));
 	});
 	if (rows.length === 0) return;
@@ -1287,41 +1281,6 @@ export async function setStock(input: {
 			note: input.note
 		}
 	);
-}
-
-/** §08: the cap on tease reservations for one size. Never below what is already reserved. */
-export async function setReserveCap(input: {
-	variantId: string;
-	cap: number;
-	actor: string;
-}): Promise<void> {
-	if (!Number.isInteger(input.cap) || input.cap < 0)
-		throw new CatalogueError('The reservation cap is a whole number, 0 or more.');
-	const { data, error } = await getCatalogueClient()
-		.from('variants')
-		.select('stock_count, reserved_count, reserve_cap')
-		.eq('id', input.variantId)
-		.single();
-	if (error || !data) fail('variant read failed', error);
-	const v = data as { stock_count: number; reserved_count: number; reserve_cap: number };
-	if (input.cap === v.reserve_cap) return;
-	if (input.cap < v.reserved_count) {
-		throw new CatalogueError(
-			`${v.reserved_count} are already reserved, so the cap cannot be lower than that.`
-		);
-	}
-	if (input.cap > v.stock_count) {
-		throw new CatalogueError(`The cap cannot be more than the ${v.stock_count} in stock.`);
-	}
-	const { error: updateError } = await getCatalogueClient()
-		.from('variants')
-		.update({ reserve_cap: input.cap })
-		.eq('id', input.variantId);
-	if (updateError) fail('cap update failed', updateError);
-	await writeAudit(input.actor, 'reservation cap changed', 'variant', input.variantId, {
-		before: v.reserve_cap,
-		after: input.cap
-	});
 }
 
 /* ------------------------------------------------------------------------ */

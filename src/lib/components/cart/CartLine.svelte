@@ -86,9 +86,13 @@
 			<!-- §06: stock is finite and the scarcity is the point. Said in words,
 			     not signalled by colour alone. -->
 			<p class="line__alert">
-				Only {line.availableNow}
-				{line.availableNow === 1 ? 'piece is' : 'pieces are'} left in this size. Reduce the quantity to
-				continue.
+				{#if line.availableNow === 0}
+					This size sold out since you added it. Remove it to continue.
+				{:else}
+					Only {line.availableNow}
+					{line.availableNow === 1 ? 'piece is' : 'pieces are'} left in this size. Reduce the quantity
+					to continue.
+				{/if}
 			</p>
 		{/if}
 
@@ -102,7 +106,7 @@
 						name="quantity"
 						type="number"
 						inputmode="numeric"
-						min="1"
+						min="0"
 						max={maxQuantity}
 						value={line.quantity}
 					/>

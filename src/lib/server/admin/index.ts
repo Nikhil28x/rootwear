@@ -39,7 +39,6 @@ export const adminRepo: AdminRepository = {
 	setDropPublished: (input) => select().setDropPublished(input),
 	setDropPreorderMode: (input) => select().setDropPreorderMode(input),
 	setDropLaunchInstant: (input) => select().setDropLaunchInstant(input),
-	setVariantStock: (input) => select().setVariantStock(input),
 	listOrders: (filter) => select().listOrders(filter),
 	findOrder: (id) => select().findOrder(id),
 	updateFulfilment: (input) => select().updateFulfilment(input),

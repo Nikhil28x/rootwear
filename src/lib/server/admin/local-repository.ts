@@ -165,7 +165,6 @@ export const localAdminRepository: AdminRepository = {
 	setDropPublished: async () => databaseRequired(),
 	setDropPreorderMode: async () => databaseRequired(),
 	setDropLaunchInstant: async () => databaseRequired(),
-	setVariantStock: async () => databaseRequired(),
 
 	listOrders: async () => [],
 	findOrder: async () => null,

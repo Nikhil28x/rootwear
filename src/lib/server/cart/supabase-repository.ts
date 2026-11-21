@@ -334,21 +334,27 @@ export const supabaseCartRepository: CartRepository = {
 		};
 
 		// §10: the coupon is applied AFTER the commit, re-validated against the
-		// order's own stored subtotal. A rejected code simply yields no discount;
-		// it never blocks an order the customer has already placed.
+		// order's own stored subtotal. A code that will not redeem is REPORTED:
+		// the cart showed a discount, so the caller must not quietly take the
+		// full price for it.
+		let couponRefused = false;
 		if (row.status === 'committed' && row.order_id && input.couponCode) {
-			const { error: redeemError } = await getServiceClient().rpc('redeem_coupon', {
+			const { data: redeemed, error: redeemError } = await getServiceClient().rpc('redeem_coupon', {
 				p_order_id: row.order_id,
 				p_code: input.couponCode
 			});
 			if (redeemError) console.error('[cart] redeem_coupon failed', redeemError.message);
+			const status = (redeemed as { status?: string } | null)?.status;
+			couponRefused =
+				Boolean(redeemError) || (status !== 'redeemed' && status !== 'already_redeemed');
 		}
 
 		return {
 			status: row.status,
 			orderId: row.order_id,
 			publicToken: row.public_token,
-			orderNumber: row.order_number
+			orderNumber: row.order_number,
+			couponRefused
 		};
 	},
 
@@ -483,6 +489,28 @@ export const supabaseCartRepository: CartRepository = {
 		return (data as string | null) ?? null;
 	},
 
+	async cartPendingHolds(keyPrefix) {
+		const { data, error } = await getServiceClient().rpc('cart_pending_holds', {
+			p_key_prefix: keyPrefix
+		});
+		if (error) throw new Error(`cartPendingHolds failed: ${error.message}`);
+		return (
+			(data ?? []) as {
+				idempotency_key: string;
+				variant_id: string;
+				product_id: string;
+				units: number;
+				offer_units: number | null;
+			}[]
+		).map((row) => ({
+			key: row.idempotency_key,
+			variantId: row.variant_id,
+			productId: row.product_id,
+			units: Number(row.units),
+			offerUnits: Number(row.offer_units ?? 0)
+		}));
+	},
+
 	async cancelSupersededOrders({ keyPrefix, keepKey }) {
 		// The state guard and the stock give-back are one transaction in SQL;
 		// see 0020_unpaid_order_expiry.sql.
@@ -561,6 +589,7 @@ export const supabaseCartRepository: CartRepository = {
 		query = input.orderId
 			? query.eq('order_id', input.orderId)
 			: query.eq('reservation_id', input.reservationId ?? '');
+		if (input.gatewayOrderId) query = query.eq('gateway_order_id', input.gatewayOrderId);
 
 		const { data, error } = await query.maybeSingle();
 		if (error) throw new Error(`findPaymentIntent failed: ${error.message}`);

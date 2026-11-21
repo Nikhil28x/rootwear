@@ -123,15 +123,45 @@ export async function placeOrder({
 	 * between the first submit's commit and its restore, and cancelling then
 	 * would cancel the order the customer just placed.
 	 */
+	let priced = view;
 	if (cart && lines.length > 0) {
 		await cartRepository.cancelSupersededOrders({ keyPrefix, keepKey: idempotencyKey });
+
+		/**
+		 * Re-priced AFTER the superseded order let go of its pieces: the
+		 * founder's pieces and stock it held are back, so this is the view
+		 * commit_order will actually see, and shipping is read from it.
+		 *
+		 * Stock check BEFORE the payment screen. The cart holds nothing, so
+		 * this is the first moment stock is claimed; checking here tells the
+		 * buyer exactly which size ran short instead of commit_order's generic
+		 * refusal. A replay of this exact basket passes, because the cart's
+		 * own pending order is credited back to it (pricing.ts). commit_order
+		 * still re-checks under the variant locks: this is the courtesy, that
+		 * is the rule.
+		 */
+		priced = await loadCart(cookies, now);
+		const short = priced.lines.filter((line) => line.overSubscribed);
+		if (short.length > 0) {
+			const detail = short
+				.map((line) =>
+					line.availableNow === 0
+						? `${line.productName} in size ${line.size} has sold out`
+						: `only ${line.availableNow} of ${line.productName} in size ${line.size} ${line.availableNow === 1 ? 'is' : 'are'} left`
+				)
+				.join('; ');
+			return fail(409, {
+				problem: `Sorry — ${detail}. You haven't been charged. Update your cart to check out.`,
+				status: 'out_of_stock' as const
+			});
+		}
 	}
 
 	const outcome = await cartRepository.commitOrder({
 		idempotencyKey,
 		cartToken: token,
 		ship,
-		shipping: view.totals.shipping,
+		shipping: priced.totals.shipping,
 		// A CODE. app.redeem_coupon() re-validates it against the order's own
 		// stored subtotal — this is never an amount (§10).
 		couponCode: view.couponCode
@@ -171,6 +201,26 @@ export async function placeOrder({
 	if (!outcome.publicToken) {
 		return fail(500, {
 			problem: "We couldn't place your order. You haven't been charged — please try again.",
+			status: 'out_of_stock' as const
+		});
+	}
+
+	/**
+	 * The coupon would not redeem: another order took its last use, or it
+	 * lapsed between the cart and now. The order stands at FULL price, which
+	 * is not what the buyer was shown, so it is cancelled before any payment
+	 * opens (stock and key released) and the cart comes back with the code,
+	 * where its refusal is explained.
+	 */
+	if (outcome.status === 'committed' && outcome.couponRefused && outcome.orderId) {
+		await cartRepository.cancelUnpaidOrder(outcome.orderId);
+		if (cart) {
+			if (view.couponCode) await cartRepository.setCoupon(cart.id, view.couponCode);
+			await cartRepository.restoreLines(cart.id, lines, holdUntil(now));
+		}
+		return fail(409, {
+			problem:
+				"Your discount code can't be used any more, so we haven't placed your order or charged you. Remove the code, or try another, to check out.",
 			status: 'out_of_stock' as const
 		});
 	}

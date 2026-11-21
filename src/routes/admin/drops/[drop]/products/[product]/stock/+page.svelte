@@ -13,16 +13,12 @@
 	const toaster = getToaster();
 
 	let product = $derived(data.product);
-	let edits = $state<Record<string, { stock: number; cap: number }>>({});
+	let edits = $state<Record<string, { stock: number }>>({});
 	$effect.pre(() => {
-		edits = Object.fromEntries(
-			data.product.variants.map((v) => [v.id, { stock: v.stock, cap: v.reserveCap }])
-		);
+		edits = Object.fromEntries(data.product.variants.map((v) => [v.id, { stock: v.stock }]));
 	});
 	let dirty = $derived(
-		product.variants.filter(
-			(v) => edits[v.id] && (edits[v.id].stock !== v.stock || edits[v.id].cap !== v.reserveCap)
-		).length
+		product.variants.filter((v) => edits[v.id] && edits[v.id].stock !== v.stock).length
 	);
 
 	let groups = $derived(
@@ -64,9 +60,6 @@
 						<th scope="col">Size</th>
 						<th scope="col">SKU</th>
 						<th scope="col" class="num">In stock</th>
-						<th scope="col" class="num" title="§08: tease reservations allowed for this size"
-							>Reservation cap</th
-						>
 						<th scope="col" class="num">Reserved</th>
 						<th scope="col" class="num">Sold</th>
 						<th scope="col" class="num">Can sell</th>
@@ -76,7 +69,7 @@
 					<tbody>
 						{#if group.name}
 							<tr>
-								<th colspan="7" scope="colgroup" class="!static bg-q-muted !py-2 text-q-text">
+								<th colspan="6" scope="colgroup" class="!static bg-q-muted !py-2 text-q-text">
 									<span class="flex items-center gap-2">
 										{#if group.swatch}<span
 												class="size-3 rounded-full"
@@ -101,18 +94,6 @@
 											aria-label="{variant.sku} in stock"
 											class="q-input q-input-sm ml-auto w-20 text-right tabular-nums"
 											bind:value={edit.stock}
-											disabled={!data.canEdit}
-										/>
-									</td>
-									<td class="num">
-										<input
-											name="cap_{variant.id}"
-											type="number"
-											min={variant.reserved}
-											max={edit.stock}
-											aria-label="{variant.sku} reservation cap"
-											class="q-input q-input-sm ml-auto w-20 text-right tabular-nums"
-											bind:value={edit.cap}
 											disabled={!data.canEdit}
 										/>
 									</td>

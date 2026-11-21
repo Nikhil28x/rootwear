@@ -1,7 +1,7 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { cartRepository } from '$lib/server/cart';
-import { optionalCronSecret, orderPaymentWindowMs } from '$lib/server/env';
+import { optionalCronSecret, orderExpiryCutoffMs } from '$lib/server/env';
 import { constantTimeEqual } from '$lib/server/payments/crypto';
 
 /**
@@ -29,7 +29,7 @@ async function sweep(request: Request): Promise<Response> {
 		return new Response('unauthorized', { status: 401 });
 	}
 
-	const windowMs = orderPaymentWindowMs();
+	const windowMs = orderExpiryCutoffMs();
 	const expired = await cartRepository.expireUnpaidOrders(windowMs);
 	return json({ expired, windowMinutes: windowMs / 60_000 });
 }

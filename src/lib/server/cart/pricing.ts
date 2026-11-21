@@ -21,6 +21,7 @@ import { sellableStock, colourOf, variantLabel, offerRemaining } from '$lib/doma
 import { drops } from '$lib/server/drops';
 import { ZERO, addPaise, multiplyPaise, paise, subPaise, type Paise } from '$lib/money';
 import type { CartRepository } from './repository';
+import { cartKeyPrefix } from './keys';
 import type {
 	CartTotals,
 	CartView,
@@ -192,6 +193,20 @@ export async function buildCartView(
 	// walked in variant id order, as app.commit_order() walks them.
 	const offerUsed = new Map<string, number>();
 
+	// This cart's OWN unpaid order is holding stock and founder's pieces that
+	// are this buyer's. Credited back here, so a buyer who closed the payment
+	// window is not told their own piece sold out, nor shown the launch price
+	// while the order they would replay charges the founder's price. A new
+	// checkout cancels that order before committing, so the credit is exact.
+	const holds = await repo.cartPendingHolds(cartKeyPrefix(cart.token));
+	const ownUnits = new Map<string, number>();
+	for (const hold of holds) {
+		ownUnits.set(hold.variantId, (ownUnits.get(hold.variantId) ?? 0) + hold.units);
+		if (hold.offerUnits > 0) {
+			offerUsed.set(hold.productId, (offerUsed.get(hold.productId) ?? 0) - hold.offerUnits);
+		}
+	}
+
 	for (const line of [...lines].sort((a, b) => (a.variantId < b.variantId ? -1 : 1))) {
 		const entry = index.get(line.variantId);
 		// A line whose variant has left the catalogue is dropped from the view
@@ -219,9 +234,12 @@ export async function buildCartView(
 		const image = leadImage(product);
 
 		// Carts hold nothing; stock is taken when the order is placed. Only
-		// placed orders reduce what this line can have.
+		// placed orders reduce what this line can have — other people's.
 		const committed = await repo.committedUnits(line.variantId);
-		const availableNow = Math.max(0, sellableStock(variant) - committed);
+		const availableNow = Math.max(
+			0,
+			sellableStock(variant) - committed + (ownUnits.get(line.variantId) ?? 0)
+		);
 
 		priced.push({
 			variantId: line.variantId,

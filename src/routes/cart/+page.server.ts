@@ -84,7 +84,7 @@ export const actions: Actions = {
 
 		// §10: what is genuinely available to THIS cart — the same figure the
 		// product page shows.
-		const available = await availableUnits(entry.variant);
+		const available = await availableUnits(entry.variant, cart.token);
 		const wanted = (existing?.quantity ?? 0) + quantity;
 
 		if (available < wanted) {
@@ -113,9 +113,8 @@ export const actions: Actions = {
 	},
 
 	/**
-	 * Buy now: the cart becomes exactly this piece, then checkout. Anything
-	 * left over from an earlier visit is cleared, so the checkout total is
-	 * the price the shopper just saw and nothing else.
+	 * Buy now: this piece goes in the cart, then straight to checkout. Other
+	 * lines already in the cart stay; checkout lists everything it charges.
 	 */
 	buy: async ({ request, cookies, locals }) => {
 		const data = await request.formData();
@@ -131,8 +130,16 @@ export const actions: Actions = {
 		const refusal = purchaseRefusal(entry);
 		if (refusal || !entry) return fail(entry ? 409 : 404, { problem: refusal });
 
-		const available = await availableUnits(entry.variant);
-		if (available < quantity) {
+		const cart = await openCart(cookies, locals.now);
+		const existing = (await cartRepository.listLines(cart.id)).find(
+			(line) => line.variantId === variantId
+		);
+		// Pressing Buy now twice is one piece, not two: the line is made to
+		// hold at least what was asked for, never added on top.
+		const wanted = Math.max(existing?.quantity ?? 0, quantity);
+
+		const available = await availableUnits(entry.variant, cart.token);
+		if (available < wanted) {
 			return fail(409, {
 				problem:
 					available <= 0
@@ -141,11 +148,13 @@ export const actions: Actions = {
 			});
 		}
 
-		const cart = await openCart(cookies, locals.now);
-		for (const line of await cartRepository.listLines(cart.id)) {
-			await cartRepository.removeLine(cart.id, line.variantId);
+		// The rest of the cart is KEPT. Silently deleting what a shopper put
+		// there earlier is data loss; checkout lists every line it will charge.
+		if (existing) {
+			await cartRepository.setQuantity(cart.id, variantId, wanted, holdUntil(locals.now));
+		} else {
+			await cartRepository.addLine(cart.id, variantId, wanted, holdUntil(locals.now));
 		}
-		await cartRepository.addLine(cart.id, variantId, quantity, holdUntil(locals.now));
 
 		const { user } = await locals.safeGetSession();
 		if (user) {
@@ -186,18 +195,16 @@ export const actions: Actions = {
 		const refusal = purchaseRefusal(entry);
 		if (refusal || !entry) return fail(entry ? 409 : 404, { problem: refusal });
 
-		const available = await availableUnits(entry.variant);
+		const available = await availableUnits(entry.variant, cart.token);
 
 		if (available < quantity) {
 			return fail(409, { problem: `Only ${available} left in size ${entry.variant.size}.` });
 		}
 
 		/**
-		 * §10 — the hold window exists so a full cart cannot block a sale
-		 * INDEFINITELY. Claiming MORE units restamps it, because those units
-		 * were just claimed. Reducing the quantity keeps the original expiry:
-		 * otherwise a visitor could hold a piece forever by nudging the number
-		 * up and down, which is precisely the behaviour the window prevents.
+		 * held_until is an ACTIVITY stamp (admin's "Active" chip, cart
+		 * reminders), not a stock hold: carts take nothing. Raising the
+		 * quantity is fresh intent and restamps it; lowering it does not.
 		 */
 		const heldUntilMs = quantity > line.quantity ? holdUntil(locals.now) : line.heldUntilMs;
 		await cartRepository.setQuantity(cart.id, variantId, quantity, heldUntilMs);

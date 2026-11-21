@@ -127,7 +127,6 @@
 							<th scope="col" class="border-b border-white/10 px-4 py-3 text-right">Reserved</th>
 							<th scope="col" class="border-b border-white/10 px-4 py-3 text-right">Sold</th>
 							<th scope="col" class="border-b border-white/10 px-4 py-3 text-right">Remaining</th>
-							<th scope="col" class="border-b border-white/10 px-4 py-3 text-right">Cap</th>
 							<th scope="col" class="border-b border-white/10 px-4 py-3 text-left">Split</th>
 						</tr>
 					</thead>
@@ -158,11 +157,6 @@
 									{row.remaining}{#if row.remaining === 0}<span class="sr-only">
 											— sold out</span
 										>{/if}
-								</td>
-								<td
-									class="border-b border-white/5 px-4 py-3 text-right text-stone-400 tabular-nums"
-								>
-									{row.reserveCap}
 								</td>
 								<td class="w-40 border-b border-white/5 px-4 py-3">
 									<BarMeter

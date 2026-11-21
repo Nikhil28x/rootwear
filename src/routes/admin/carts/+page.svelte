@@ -26,10 +26,6 @@
 		data.channels.find((c) => c.channel === 'whatsapp')?.configured ?? false
 	);
 	let emailReady = $derived(data.channels.find((c) => c.channel === 'email')?.configured ?? false);
-
-	function minutesLeft(until: number) {
-		return Math.max(0, Math.round((until - data.now) / 60_000));
-	}
 </script>
 
 <svelte:head><title>Carts · Rootwear admin</title></svelte:head>
@@ -116,10 +112,12 @@
 				<table class="q-table">
 					<thead
 						><tr
-							><th scope="col">In the cart</th><th scope="col">Who</th><th scope="col">Hold</th><th
+							><th scope="col">In the cart</th><th scope="col">Who</th><th
 								scope="col"
-								class="num">Value</th
-							><th scope="col" class="num">Last change</th></tr
+								title="Carts hold no stock. Active means touched in the last 15 minutes."
+								>Activity</th
+							><th scope="col" class="num">Value</th><th scope="col" class="num">Last change</th
+							></tr
 						></thead
 					>
 					<tbody>
@@ -142,9 +140,9 @@
 								<td class="text-q-secondary">{cart.email ?? 'Anonymous'}</td>
 								<td>
 									{#if cart.heldUntil}
-										<Chip label="{minutesLeft(cart.heldUntil)} min left" tone="info" />
+										<Chip label="Active" tone="info" />
 									{:else}
-										<Chip label="Hold lapsed" />
+										<Chip label="Idle" />
 									{/if}
 								</td>
 								<td class="num">{formatInr(cart.value)}</td>

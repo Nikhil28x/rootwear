@@ -77,8 +77,6 @@ export type SizePerformance = {
 	readonly sold: number;
 	/** stock_count - reserved_count: what is actually buyable right now. */
 	readonly remaining: number;
-	/** §08 policy ceiling on tease reservations for this size. */
-	readonly reserveCap: number;
 };
 
 /** One point on the sell-out curve: cumulative pieces sold at an instant. */
@@ -187,7 +185,6 @@ export type AdminVariantRow = {
 	readonly sku: string;
 	readonly size: Size;
 	readonly stockCount: number;
-	readonly reserveCap: number;
 	readonly reservedCount: number;
 };
 

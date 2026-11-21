@@ -68,6 +68,7 @@ export const cartRepository: CartRepository = {
 		selectRepository().restoreLines(cartId, lines, heldUntilMs),
 	findRecentPendingOrder: (keyPrefix, sinceMs) =>
 		selectRepository().findRecentPendingOrder(keyPrefix, sinceMs),
+	cartPendingHolds: (keyPrefix) => selectRepository().cartPendingHolds(keyPrefix),
 	cancelSupersededOrders: (input) => selectRepository().cancelSupersededOrders(input),
 	expireUnpaidOrders: (olderThanMs) => selectRepository().expireUnpaidOrders(olderThanMs),
 	cancelUnpaidOrder: (orderId) => selectRepository().cancelUnpaidOrder(orderId),

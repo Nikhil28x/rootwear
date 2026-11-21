@@ -9,6 +9,7 @@
  */
 import type { Paise } from '$lib/money';
 import type {
+	CartPendingHold,
 	CommitOutcome,
 	CouponOutcome,
 	OrderRecord,
@@ -109,6 +110,14 @@ export interface CartRepository {
 	findRecentPendingOrder(keyPrefix: string, sinceMs: number): Promise<string | null>;
 
 	/**
+	 * What this cart's own unpaid orders (keys under `keyPrefix`) hold, one
+	 * row per idempotency key and variant. The storefront credits these back
+	 * to the cart asking, so a buyer's own held pieces never read as sold out
+	 * to them. `offerUnits` are the founder's pieces among `units`.
+	 */
+	cartPendingHolds(keyPrefix: string): Promise<CartPendingHold[]>;
+
+	/**
 	 * Cancels this cart's OTHER unpaid orders — placed under `keyPrefix` but
 	 * not under `keepKey` — releasing their stock and coupon redemptions.
 	 * Never touches an order that is paid or has a captured payment: the
@@ -171,6 +180,8 @@ export interface CartRepository {
 	findPaymentIntent(input: {
 		orderId?: string;
 		reservationId?: string;
+		/** A specific gateway order of that order (several exist if one open failed). */
+		gatewayOrderId?: string;
 	}): Promise<PaymentIntentRecord | null>;
 
 	findReservation(id: string): Promise<ReservationRecord | null>;

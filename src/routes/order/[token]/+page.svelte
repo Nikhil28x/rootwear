@@ -111,7 +111,7 @@
 			<section aria-labelledby="pieces-heading">
 				<div class="co-head"><h2 id="pieces-heading">Pieces</h2></div>
 				<ul class="co-lines">
-					{#each order.lines as line (line.sku)}
+					{#each order.lines as line, i (`${line.sku}:${i}`)}
 						<li class="co-line order-line">
 							<div>
 								<p class="co-line__name">{line.name}</p>
@@ -158,7 +158,6 @@
 					</div>
 				{/if}
 			</section>
-
 
 			<!-- §11: the SAME returns wording as the product page, at checkout
 			     and on the returns policy page. One constant, four places. -->

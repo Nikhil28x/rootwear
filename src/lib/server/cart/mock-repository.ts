@@ -19,6 +19,7 @@
  */
 import type { CartRepository, CommitInput } from './repository';
 import type {
+	CartPendingHold,
 	CommitOutcome,
 	CouponOutcome,
 	CouponStatus,
@@ -492,6 +493,7 @@ export const mockCartRepository: CartRepository = {
 			// §10: the coupon is re-validated against the SERVER's subtotal after the
 			// commit, never against a figure the browser sent.
 			let discount: Paise = ZERO;
+			let couponRefused = false;
 			if (input.couponCode) {
 				const outcome = await this.validateCoupon(
 					input.couponCode,
@@ -506,6 +508,8 @@ export const mockCartRepository: CartRepository = {
 						coupon.usedCount += 1;
 						redemptions.set(orderId, coupon.code);
 					}
+				} else {
+					couponRefused = true;
 				}
 			}
 
@@ -541,20 +545,17 @@ export const mockCartRepository: CartRepository = {
 			cartLines.set(cart.id, new Map());
 			cart.couponCode = null;
 
-			return { status: 'committed', orderId, publicToken, orderNumber };
+			return { status: 'committed', orderId, publicToken, orderNumber, couponRefused };
 		});
 	},
 
 	async restoreLines(cartId, lines, heldUntilMs) {
 		// One synchronous write: no request can observe a half-restored cart.
 		const map = linesOf(cartId);
+		// Exact quantities, as the SQL upsert writes them: a restore is the
+		// basket as it was, never added on top of what is there.
 		for (const line of lines) {
-			const existing = map.get(line.variantId);
-			map.set(line.variantId, {
-				variantId: line.variantId,
-				quantity: (existing?.quantity ?? 0) + line.quantity,
-				heldUntilMs
-			});
+			map.set(line.variantId, { variantId: line.variantId, quantity: line.quantity, heldUntilMs });
 		}
 	},
 
@@ -566,6 +567,24 @@ export const mockCartRepository: CartRepository = {
 			if (!newest || order.placedAtMs > newest.placedAtMs) newest = order;
 		}
 		return newest?.publicToken ?? null;
+	},
+
+	async cartPendingHolds(keyPrefix) {
+		const holds: CartPendingHold[] = [];
+		const index = await catalogueIndex();
+		for (const { key, orderId } of ordersUnderPrefix(keyPrefix)) {
+			if (orders.get(orderId)?.state !== 'pending_payment') continue;
+			for (const unit of orderUnits.get(orderId) ?? []) {
+				holds.push({
+					key,
+					variantId: unit.variantId,
+					productId: index.get(unit.variantId)?.product.id ?? '',
+					units: unit.quantity,
+					offerUnits: 0
+				});
+			}
+		}
+		return holds;
 	},
 
 	async cancelSupersededOrders({ keyPrefix, keepKey }) {
@@ -661,6 +680,7 @@ export const mockCartRepository: CartRepository = {
 				(input.orderId && payment.orderId === input.orderId) ||
 				(input.reservationId && payment.reservationId === input.reservationId);
 			if (!matches) continue;
+			if (input.gatewayOrderId && payment.gatewayOrderId !== input.gatewayOrderId) continue;
 			return {
 				id: payment.id,
 				gateway: payment.gateway,

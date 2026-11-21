@@ -24,16 +24,26 @@
 	let elapsed = $state(0);
 	/** Razorpay's modal reported success. Still not "paid" until the webhook lands. */
 	let handedOff = $state(false);
+	/** The test payment is on its way; one click is one payment. */
+	let paying = $state(false);
 
 	const POLL_MS = 3000;
 	/** After two minutes the poll stops and the page says what to do instead. */
 	const GIVE_UP_MS = 120_000;
 
-	$effect(() => {
-		// Re-created whenever the load data changes, which is what stops the
-		// poll the moment the server redirects to the confirmation.
-		void data.order.publicToken;
+	/**
+	 * The poll runs only once there is a payment to confirm, and the clock
+	 * starts then — not at page load. A buyer who spends five minutes in the
+	 * payment window must not land on "taking longer than usual" the moment
+	 * they finish. Keyed on a primitive so each poll's fresh `data` does not
+	 * restart the clock (which would mean the poll never gave up at all).
+	 */
+	let pollKey = $derived.by(() => (awaiting ? null : data.order.publicToken));
 
+	$effect(() => {
+		if (!pollKey) return;
+
+		elapsed = 0;
 		const started = performance.now();
 		const id = setInterval(() => {
 			elapsed = performance.now() - started;
@@ -140,9 +150,19 @@
 							Payments aren't live in this environment. Use this to simulate a successful payment.
 						</p>
 					</div>
-					<form method="POST" action="?/settleMock" use:enhance>
+					<form
+						method="POST"
+						action="?/settleMock"
+						use:enhance={() => {
+							paying = true;
+							return async ({ update }) => {
+								await update();
+								paying = false;
+							};
+						}}
+					>
 						<input type="hidden" name="order" value={data.order.publicToken} />
-						<button class="cta cta--full" type="submit">Simulate payment</button>
+						<button class="cta cta--full" type="submit" disabled={paying}>Simulate payment</button>
 					</form>
 				</section>
 			{:else if !notWired && data.payment.name === 'razorpay' && data.payment.keyId && !handedOff}
@@ -189,7 +209,7 @@
 				<span class="co-label co-num">{data.order.orderNumber}</span>
 			</div>
 			<ul class="co-lines proc-lines">
-				{#each data.order.lines as line (line.sku)}
+				{#each data.order.lines as line, i (`${line.sku}:${i}`)}
 					<li class="co-line proc-line">
 						<span>
 							<span class="co-line__name">{line.name}</span>

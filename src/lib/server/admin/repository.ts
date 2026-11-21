@@ -82,13 +82,6 @@ export interface AdminRepository {
 		launchInstant: number;
 		actor: string;
 	}): Promise<void>;
-	/** §09: per-size stock and the §08 reservation cap. Never negative. */
-	setVariantStock(input: {
-		variantId: string;
-		stockCount: number;
-		reserveCap: number;
-		actor: string;
-	}): Promise<void>;
 
 	/* --- orders and fulfilment -------------------------------------------- */
 

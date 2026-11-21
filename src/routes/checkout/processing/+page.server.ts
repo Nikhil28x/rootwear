@@ -31,8 +31,21 @@ export const load: PageServerLoad = async ({ url, cookies }) => {
 	// friendlier page — there is nothing here to be friendly about.
 	if (!token) error(400, "We couldn't find that order.");
 
-	const order = await cartRepository.findOrderByToken(token);
+	let order = await cartRepository.findOrderByToken(token);
 	if (!order) error(404, "We couldn't find that order.");
+
+	// Past its payment window: a buyer arriving now (a return visit, a
+	// reload) gets no fresh payment screen against an order the sweep is
+	// about to cancel under them. It is cancelled here, now, and the page
+	// below sends them to its cancelled state. A payment already authorised
+	// or captured is never cancelled (0020), so a late approval still wins.
+	if (
+		order.state === 'pending_payment' &&
+		order.placedAtMs + orderPaymentWindowMs() <= Date.now()
+	) {
+		await cartRepository.cancelUnpaidOrder(order.id);
+		order = (await cartRepository.findOrderByToken(token)) ?? order;
+	}
 
 	// Paid already: the webhook won the race, or the customer came back later.
 	if (order.state !== 'pending_payment') {
@@ -73,7 +86,7 @@ export const load: PageServerLoad = async ({ url, cookies }) => {
 			keyId: checkoutKeyId(),
 			/** Seconds left in the payment window; Razorpay's checkout closes with it. */
 			secondsLeft: Math.max(
-				60,
+				1,
 				Math.floor((order.placedAtMs + orderPaymentWindowMs() - Date.now()) / 1000)
 			)
 		}
@@ -108,7 +121,12 @@ export const actions: Actions = {
 		const order = await cartRepository.findOrderByToken(token);
 		if (!order) return fail(404, { problem: "We couldn't find that order." });
 
-		const intent = await cartRepository.findPaymentIntent({ orderId: order.id });
+		// The gateway order the modal actually paid, scoped to THIS order: a
+		// second intent (opened after a failed first) must not fail a real payment.
+		const intent = await cartRepository.findPaymentIntent({
+			orderId: order.id,
+			gatewayOrderId: (data.get('razorpay_order_id') ?? '').toString() || undefined
+		});
 		const result = await verifyRedirect(data, intent);
 		if (!result.ok) return fail(result.status, { problem: result.problem });
 

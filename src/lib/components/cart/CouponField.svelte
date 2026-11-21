@@ -31,8 +31,10 @@
 	} = $props();
 
 	let applied = $derived(Boolean(appliedCode) && !problem);
+	// The submission that just happened speaks first: a new code tried over a
+	// stale one must report on the new code, not repeat the old refusal.
 	let message = $derived(
-		problem ? COUPON_MESSAGE[problem] : status && status !== 'ok' ? COUPON_MESSAGE[status] : ''
+		status && status !== 'ok' ? COUPON_MESSAGE[status] : problem ? COUPON_MESSAGE[problem] : ''
 	);
 </script>
 
@@ -66,6 +68,12 @@
 			/>
 			<button type="submit" disabled={busy} class="coupon__apply">Apply</button>
 		</form>
+		{#if appliedCode}
+			<!-- A code that stopped validating must still be removable. -->
+			<form method="POST" action="/cart?/removeCoupon" use:enhance>
+				<button type="submit" disabled={busy} class="coupon__remove">Remove {appliedCode}</button>
+			</form>
+		{/if}
 	{/if}
 
 	{#if message}
