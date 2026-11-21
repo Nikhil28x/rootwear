@@ -3,7 +3,7 @@
 	 * Track an order. Order number + the email or phone it was placed with →
 	 * the order's own page (status, delivery estimate, tracking).
 	 */
-	import { enhance } from '$app/forms';
+	import { enhance } from '$lib/forms/enhance';
 	import { SUPPORT_EMAIL } from '$lib/content/business';
 
 	let { form } = $props();

@@ -10,7 +10,7 @@
 	 * mistake is caught before a round trip — not instead of one.
 	 */
 	import { untrack } from 'svelte';
-	import { enhance } from '$app/forms';
+	import { enhance } from '$lib/forms/enhance';
 	import { page } from '$app/state';
 	import '$lib/components/checkout/checkout.css';
 	import CheckoutSteps from '$lib/components/checkout/CheckoutSteps.svelte';

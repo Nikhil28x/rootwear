@@ -15,7 +15,7 @@
 	 * pre-order, and conflating the two would be the §08 deposit flow wearing a
 	 * disguise.
 	 */
-	import { enhance } from '$app/forms';
+	import { enhance } from '$lib/forms/enhance';
 	import Button from '$lib/components/ui/Button.svelte';
 	import Eyebrow from '$lib/components/ui/Eyebrow.svelte';
 	import DemandField from './DemandField.svelte';

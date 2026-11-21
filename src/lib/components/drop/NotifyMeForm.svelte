@@ -11,7 +11,7 @@
 	 * second submission of the same address returns 'already' and is reported
 	 * as "you are already on this list" rather than as a failure.
 	 */
-	import { enhance } from '$app/forms';
+	import { enhance } from '$lib/forms/enhance';
 	import Button from '$lib/components/ui/Button.svelte';
 	import Accordion from '$lib/components/ui/Accordion.svelte';
 	import DemandField from './DemandField.svelte';

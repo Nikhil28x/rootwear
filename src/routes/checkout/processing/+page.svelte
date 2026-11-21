@@ -9,7 +9,7 @@
 	 * who sits here sees it land.
 	 */
 	import { goto, invalidateAll } from '$app/navigation';
-	import { enhance } from '$app/forms';
+	import { enhance } from '$lib/forms/enhance';
 	import '$lib/components/checkout/checkout.css';
 	import CheckoutSteps from '$lib/components/checkout/CheckoutSteps.svelte';
 	import RazorpayCheckout from '$lib/components/checkout/RazorpayCheckout.svelte';
@@ -152,7 +152,7 @@
 					</div>
 					<form
 						method="POST"
-						action="?/settleMock"
+						action="?/settleMock&order={data.order.publicToken}"
 						use:enhance={() => {
 							paying = true;
 							return async ({ update }) => {

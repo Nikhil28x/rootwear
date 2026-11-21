@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { enhance } from '$app/forms';
+	import { enhance } from '$lib/forms/enhance';
 	import { page } from '$app/state';
 	import Eyebrow from '$lib/components/ui/Eyebrow.svelte';
 	import Callout from '$lib/components/account/Callout.svelte';

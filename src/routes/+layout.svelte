@@ -6,6 +6,7 @@
 	import SiteHeader from '$lib/components/SiteHeader.svelte';
 	import SiteFooter from '$lib/components/SiteFooter.svelte';
 	import NavLoader from '$lib/components/NavLoader.svelte';
+	import ConnectionNotice from '$lib/components/ConnectionNotice.svelte';
 	import { BRAND_THEME_COLOR } from '$lib/brand';
 
 	let { children, data } = $props();
@@ -154,6 +155,7 @@
 
 <!-- Between pages, on every route: a top bar and a breathing veil. -->
 <NavLoader />
+{#if !isAdmin}<ConnectionNotice />{/if}
 
 <!-- One footer for every route, the landing lockup included. -->
 {#if isHome}

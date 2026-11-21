@@ -11,7 +11,7 @@
 	 * `use:enhance` only removes the navigation.
 	 */
 	import { srcsetOf } from '$lib/media/responsive';
-	import { enhance } from '$app/forms';
+	import { enhance } from '$lib/forms/enhance';
 	import { formatInr } from '$lib/money';
 	import { FIT_DISCLAIMER } from '$lib/drop/sizes';
 	import type { PricedCartLine } from '$lib/server/cart/types';

@@ -17,6 +17,7 @@
 	import CartSummary from '$lib/components/cart/CartSummary.svelte';
 	import CouponField from '$lib/components/cart/CouponField.svelte';
 	import { RETURNS_WORDING } from '$lib/content/returns';
+	import { COOKIES_BLOCKED_MESSAGE, cookiesBlocked } from '$lib/checkout/cookies';
 	import type { ActionData, PageData } from './$types';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -28,6 +29,12 @@
 
 	let problem = $derived(form && 'problem' in form ? form.problem : '');
 	let couponStatus = $derived(form && 'coupon' in form ? form.coupon : null);
+
+	/** Checked after hydration: the server cannot know, and must not guess. */
+	let noCookies = $state(false);
+	$effect(() => {
+		noCookies = cookiesBlocked();
+	});
 </script>
 
 <svelte:head>
@@ -48,6 +55,9 @@
 				<p role="alert" class="co-alert">{problem}</p>
 			{/if}
 			<p class="co-lede">Your cart is empty.</p>
+			{#if noCookies}
+				<p role="alert" class="co-alert">{COOKIES_BLOCKED_MESSAGE}</p>
+			{/if}
 			<div class="co-actions">
 				<a class="cta" href="/drops">See the drops</a>
 				<a class="link" href="/know-your-roots">Know your roots</a>

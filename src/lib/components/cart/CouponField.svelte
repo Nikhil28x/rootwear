@@ -8,7 +8,7 @@
 	 * which is the point: app.apply_coupon() decides, and this component only
 	 * shows what it decided.
 	 */
-	import { enhance } from '$app/forms';
+	import { enhance } from '$lib/forms/enhance';
 	import { formatInr } from '$lib/money';
 	import { COUPON_MESSAGE } from '$lib/checkout/messages';
 	import type { Paise } from '$lib/money';

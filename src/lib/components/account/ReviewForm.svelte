@@ -4,7 +4,7 @@
 	 * Nothing goes on the site until the team approves it; an edit goes back
 	 * for approval too.
 	 */
-	import { enhance } from '$app/forms';
+	import { enhance } from '$lib/forms/enhance';
 	import type { ReviewablePiece } from '$lib/server/reviews';
 
 	type Result =

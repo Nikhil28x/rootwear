@@ -18,7 +18,7 @@
 	 * "Pre-order" and hands the chosen size to the signup (no payment); off, it
 	 * reads "Buy now", adds to the cart and goes straight to checkout.
 	 */
-	import { enhance } from '$app/forms';
+	import { enhance } from '$lib/forms/enhance';
 	import { goto, invalidateAll } from '$app/navigation';
 	import type { SubmitFunction } from '@sveltejs/kit';
 	import { onMount } from 'svelte';
@@ -26,6 +26,7 @@
 	import NotifyMeForm from '$lib/components/drop/NotifyMeForm.svelte';
 	import type { SizeOffer } from '$lib/components/drop/types';
 	import { FIT_DISCLAIMER } from '$lib/drop/sizes';
+	import { COOKIES_BLOCKED_MESSAGE, cookiesBlocked } from '$lib/checkout/cookies';
 
 	let {
 		offers,
@@ -156,6 +157,12 @@
 			cancel();
 			return;
 		}
+		if (cookiesBlocked()) {
+			// The add would "work" and then the cart would be empty.
+			problem = COOKIES_BLOCKED_MESSAGE;
+			cancel();
+			return;
+		}
 		adding = true;
 		problem = '';
 
@@ -171,7 +178,7 @@
 				await invalidateAll();
 			} else {
 				adding = false;
-				problem = 'Something went wrong. Please try again.';
+				problem = "We couldn't add that — please check your connection and try again.";
 			}
 		};
 	};

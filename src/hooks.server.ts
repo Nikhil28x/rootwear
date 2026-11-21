@@ -5,6 +5,7 @@ import { createAnonClient } from '$lib/server/db/clients';
 import { isSupabaseConfigured } from '$lib/server/env';
 import { recordTouch, touchFrom } from '$lib/server/attribution/touch';
 import { overLimit, tooManyRequests } from '$lib/server/ratelimit';
+import { crossSiteRefusal, isCrossSiteFormPost } from '$lib/server/csrf';
 
 /**
  * RW-019 — Request-scoped server clock.
@@ -63,6 +64,15 @@ const auth: Handle = async ({ event, resolve }) => {
 	});
 };
 
+/**
+ * Cross-site form posts stop here. Replaces SvelteKit's own check, which also
+ * refused the in-app browsers that send no Origin header (see csrf.ts).
+ */
+const csrf: Handle = async ({ event, resolve }) => {
+	if (isCrossSiteFormPost(event)) return crossSiteRefusal(event);
+	return resolve(event);
+};
+
 /** Form posts over their per-visitor limit stop here, before any database work. */
 const limits: Handle = async ({ event, resolve }) => {
 	if (await overLimit(event)) return tooManyRequests(event);
@@ -109,4 +119,4 @@ const security: Handle = async ({ event, resolve }) => {
 	return response;
 };
 
-export const handle = sequence(clock, limits, touch, auth, security);
+export const handle = sequence(csrf, clock, limits, touch, auth, security);

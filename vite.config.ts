@@ -14,7 +14,13 @@ export default defineConfig({
 			},
 
 			// Hosted on Cloudflare Workers; see wrangler.jsonc and docs/cms-setup.md.
-			adapter: adapter()
+			adapter: adapter(),
+
+			// The built-in origin check refuses posts with no Origin header,
+			// which Instagram's and Facebook's in-app browsers send — Add to cart
+			// failed there. src/lib/server/csrf.ts runs a check they pass instead
+			// (wired first in hooks.server.ts).
+			csrf: { trustedOrigins: ['*'] }
 		})
 	]
 });

@@ -11,7 +11,7 @@
 	 * answered, so DEPOSIT_PERCENT_CONFIRMED is false and the copy says "your
 	 * deposit", never "your 50% deposit".
 	 */
-	import { enhance } from '$app/forms';
+	import { enhance } from '$lib/forms/enhance';
 	import Button from '$lib/components/ui/Button.svelte';
 	import Eyebrow from '$lib/components/ui/Eyebrow.svelte';
 	import RazorpayCheckout from '$lib/components/checkout/RazorpayCheckout.svelte';
