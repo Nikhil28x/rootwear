@@ -8,6 +8,7 @@ import {
 	setReserveCap,
 	setStock,
 	STOCK_REASONS,
+	SYSTEM_STOCK_REASONS,
 	stockMovements,
 	type StockReason
 } from '$lib/server/catalogue/admin';
@@ -16,6 +17,11 @@ export const load: PageServerLoad = async ({ parent }) => {
 	const { product } = await parent();
 	return {
 		reasons: STOCK_REASONS.map((r) => ({ value: r.value, label: r.label })),
+		/** Labels for every reason the ledger may show, including system-written ones. */
+		reasonLabels: [...STOCK_REASONS, ...SYSTEM_STOCK_REASONS].map((r) => ({
+			value: r.value,
+			label: r.label
+		})),
 		movements: await stockMovements(
 			product.variants.map((v) => v.id),
 			60

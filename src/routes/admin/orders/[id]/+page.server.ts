@@ -23,6 +23,7 @@ import {
 	RETURN_REASONS,
 	undoFulfilment,
 	updateAddress,
+	voidOfflineSale,
 	type RefundReason
 } from '$lib/server/orders/admin';
 import { issueInvoice } from '$lib/server/orders/invoices';
@@ -36,7 +37,9 @@ export const load: PageServerLoad = async (event) => {
 	if (!order) error(404, 'No such order.');
 	const [history, exchange, delivery] = await Promise.all([
 		orderHistory(order.id),
-		['dispatched', 'delivered'].includes(order.state) ? exchangeOptions(order) : Promise.resolve([]),
+		['dispatched', 'delivered'].includes(order.state)
+			? exchangeOptions(order)
+			: Promise.resolve([]),
 		getSetting('delivery').catch(() => DEFAULT_DELIVERY)
 	]);
 	return {
@@ -136,6 +139,12 @@ export const actions: Actions = {
 				actor
 			});
 			return 'Address saved.';
+		}),
+
+	void: (event) =>
+		run(event, 'orders.edit', async (form, actor) => {
+			await voidOfflineSale({ orderId: event.params.id, reason: text(form, 'reason'), actor });
+			return 'Sale voided. The pieces are back on sale.';
 		}),
 
 	cancel: (event) =>

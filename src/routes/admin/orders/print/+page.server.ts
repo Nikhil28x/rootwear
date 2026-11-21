@@ -20,7 +20,10 @@ export const load: PageServerLoad = async (event) => {
 	const ids = (event.url.searchParams.get('ids') ?? '').split(',').filter(Boolean).slice(0, 100);
 	if (!ids.length) error(400, 'Select orders to print.');
 
-	const orders = (await Promise.all(ids.map((id) => getOrder(id)))).filter((o) => o !== null);
+	// An offline sale (0038) has nothing to pack or label; it can still be invoiced.
+	const orders = (await Promise.all(ids.map((id) => getOrder(id)))).filter(
+		(o): o is NonNullable<typeof o> => o !== null && (kind === 'invoice' || o.channel !== 'offline')
+	);
 	const business = await getSetting('business');
 
 	const invoices =

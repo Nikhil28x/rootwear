@@ -6,9 +6,17 @@
 	import { FIT_DISCLAIMER } from '$lib/drop/sizes';
 	import { RETURNS_WORDING } from '$lib/content/returns';
 	import { GST_POSITION, SUPPORT_EMAIL } from '$lib/content/business';
-	import type { PageData } from './$types';
+	import ReviewForm from '$lib/components/account/ReviewForm.svelte';
+	import type { ActionData, PageData } from './$types';
 
-	let { data }: { data: PageData } = $props();
+	let { data, form }: { data: PageData; form: ActionData } = $props();
+
+	/** "Aarav Sharma" → "Aarav S.", the default name shown with a review. */
+	let defaultName = $derived.by(() => {
+		const parts = (data.order.shipTo.name ?? '').trim().split(/\s+/).filter(Boolean);
+		if (!parts.length) return '';
+		return parts.length > 1 ? `${parts[0]} ${parts[parts.length - 1][0]}.` : parts[0];
+	});
 
 	let order = $derived(data.order);
 	let copy = $derived(ORDER_COPY[order.state]);
@@ -201,17 +209,21 @@
 			id="address-title"
 			class="text-[11px] font-medium tracking-[0.28em] text-forest/65 uppercase"
 		>
-			Delivered to
+			{order.shipTo.line1 ? 'Delivered to' : 'Bought in person'}
 		</h2>
-		<address class="mt-6 text-[15px] leading-[1.9] text-forest/80 not-italic">
-			{order.shipTo.name}<br />
-			{order.shipTo.line1}<br />
-			{#if order.shipTo.line2}{order.shipTo.line2}<br />{/if}
-			{order.shipTo.city}, {order.shipTo.state}
-			{order.shipTo.pincode}<br />
-			{order.shipTo.country}<br />
-			{order.shipTo.phone}
-		</address>
+		{#if !order.shipTo.line1}
+			<p class="mt-6 text-[15px] leading-[1.9] text-forest/80">{order.shipTo.name}</p>
+		{:else}
+			<address class="mt-6 text-[15px] leading-[1.9] text-forest/80 not-italic">
+				{order.shipTo.name}<br />
+				{order.shipTo.line1}<br />
+				{#if order.shipTo.line2}{order.shipTo.line2}<br />{/if}
+				{order.shipTo.city}, {order.shipTo.state}
+				{order.shipTo.pincode}<br />
+				{order.shipTo.country}<br />
+				{order.shipTo.phone}
+			</address>
+		{/if}
 		{#if order.notes}
 			<p class="mt-6 max-w-[46ch] text-[13px] leading-[1.9] text-forest/75">
 				<span class="block text-[11px] font-medium tracking-[0.28em] text-forest/65 uppercase"
@@ -222,6 +234,26 @@
 		{/if}
 	</section>
 </div>
+
+{#if data.reviewable.length > 0}
+	<section class="mt-16 border-t border-forest/15 pt-10" aria-labelledby="review-title">
+		<h2
+			id="review-title"
+			class="text-[11px] font-medium tracking-[0.28em] text-forest/65 uppercase"
+		>
+			Review your piece
+		</h2>
+		<p class="mt-5 max-w-[62ch] text-[15px] leading-[1.9] text-forest/70">
+			First-time buyers want to hear from someone who already wears it. Tell them how it fits and
+			feels.
+		</p>
+		<div class="mt-8 flex flex-col gap-6">
+			{#each data.reviewable as piece (piece.productId)}
+				<ReviewForm {piece} {defaultName} result={form?.review} />
+			{/each}
+		</div>
+	</section>
+{/if}
 
 <!-- §11: the SAME returns wording as the product page, checkout and policy. -->
 <section class="mt-16 border-t border-forest/15 pt-10" aria-labelledby="returns-title">

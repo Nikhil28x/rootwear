@@ -1239,6 +1239,13 @@ export const STOCK_REASONS = [
 
 export type StockReason = (typeof STOCK_REASONS)[number]['value'];
 
+/** Reasons only the system writes (never picked by hand), for the ledger's labels. */
+export const SYSTEM_STOCK_REASONS = [
+	{ value: 'cancelled', label: 'Order cancelled' },
+	{ value: 'offline_sale', label: 'Sold offline' },
+	{ value: 'offline_sale_voided', label: 'Offline sale voided' }
+] as const;
+
 /**
  * Sets a variant's stock to an exact count, recording the difference as a
  * movement with its reason. Goes through app.adjust_stock so it is atomic

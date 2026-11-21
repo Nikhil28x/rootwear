@@ -76,7 +76,12 @@ export const PERMISSION_GROUPS = [
 				detail: 'Update contact details, notes and consent.'
 			},
 			{ key: 'leads.view', label: 'See leads', detail: 'Every lead, form submission and message.' },
-			{ key: 'leads.edit', label: 'Work leads', detail: 'Add, assign, move and reply to leads.' }
+			{ key: 'leads.edit', label: 'Work leads', detail: 'Add, assign, move and reply to leads.' },
+			{
+				key: 'reviews.moderate',
+				label: 'Moderate reviews',
+				detail: 'Approve or reject buyer reviews before they go on the site.'
+			}
 		]
 	},
 	{

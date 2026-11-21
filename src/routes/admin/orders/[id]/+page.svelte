@@ -41,7 +41,14 @@
 
 	let order = $derived(data.order);
 	let status = $derived(label(ORDER_STATE, order.state));
-	let panel = $state<null | 'dispatch' | 'cancel' | 'refund' | 'return' | 'address'>(null);
+	let panel = $state<null | 'dispatch' | 'cancel' | 'refund' | 'return' | 'address' | 'void'>(null);
+	let offline = $derived(order.channel === 'offline');
+	const METHOD_LABEL: Record<string, string> = {
+		cash: 'Cash',
+		upi: 'UPI',
+		card: 'Card',
+		bank_transfer: 'Bank transfer'
+	};
 	const close = () => (panel = null);
 
 	const COURIERS = [
@@ -88,9 +95,9 @@
 
 	let rupees = (value: number) => (value / 100).toFixed(value % 100 ? 2 : 0);
 	let canCancel = $derived(
-		['pending_payment', 'paid', 'packed'].includes(order.state) && !order.isPreOrder
+		!offline && ['pending_payment', 'paid', 'packed'].includes(order.state) && !order.isPreOrder
 	);
-	let canReturn = $derived(['dispatched', 'delivered'].includes(order.state));
+	let canReturn = $derived(!offline && ['dispatched', 'delivered'].includes(order.state));
 	let invoice = $derived(order.documents.find((d) => d.kind === 'invoice') ?? null);
 	let returnOutcome = $state('refund');
 	let lineLabel = $derived(
@@ -128,10 +135,13 @@
 	<PageHeader
 		title={order.number}
 		back={{ href: '/admin/orders', label: 'Orders' }}
-		description="Placed {shortDateTime(order.createdAt)} · {timeAgo(order.createdAt)}"
+		description="{offline ? 'Sold in person' : 'Placed'} {shortDateTime(
+			order.createdAt
+		)} · {timeAgo(order.createdAt)}"
 	>
 		{#snippet meta()}
 			<Chip label={status.label} tone={status.tone} />
+			{#if offline}<Chip label="Offline sale" dot={false} />{/if}
 			{#if order.isPreOrder}<Chip label="Pre-order" dot={false} />{/if}
 		{/snippet}
 		{#snippet actions()}
@@ -143,7 +153,7 @@
 					rel="noopener"><FileText /> Invoice</a
 				>
 			{/if}
-			{#if data.can.edit}
+			{#if data.can.edit && !offline}
 				{#if order.state === 'paid'}
 					<form method="POST" action="?/pack" use:enhance={submitter(toaster)}>
 						<button type="submit" class="q-btn q-btn-primary"><PackageCheck /> Mark packed</button>
@@ -219,8 +229,28 @@
 				</div>
 			</Section>
 
+			<!-- Offline: nothing ships. -->
+			{#if offline && order.state !== 'cancelled'}
+				<Section title="Sold in person">
+					<div class="q-card flex flex-wrap items-center justify-between gap-3 p-4 text-[14px]">
+						<p class="text-q-body">
+							Handed over {shortDateTime(order.createdAt)}{order.paymentMethod
+								? ` · paid by ${METHOD_LABEL[order.paymentMethod] ?? order.paymentMethod}`
+								: ''}.
+						</p>
+						{#if data.can.edit}
+							<button
+								type="button"
+								class="q-btn q-btn-danger-ghost q-btn-sm"
+								onclick={() => (panel = 'void')}><Ban /> Void sale</button
+							>
+						{/if}
+					</div>
+				</Section>
+			{/if}
+
 			<!-- Fulfilment -->
-			{#if !['pending_payment', 'cancelled'].includes(order.state)}
+			{#if !offline && !['pending_payment', 'cancelled'].includes(order.state)}
 				<Section title="Fulfilment">
 					<div class="q-card flex flex-col gap-4 p-4">
 						<ol class="grid grid-cols-4 gap-2">
@@ -556,7 +586,9 @@
 			<Section title="Customer">
 				<div class="q-card flex flex-col gap-2 p-4 text-[14px]">
 					<p class="font-medium text-q-text">{order.shipTo.name}</p>
-					<a class="q-link w-fit break-all" href="mailto:{order.email}">{order.email}</a>
+					{#if order.email}<a class="q-link w-fit break-all" href="mailto:{order.email}"
+							>{order.email}</a
+						>{/if}
 					{#if order.phone}
 						<p class="flex items-center gap-3">
 							<a class="q-link" href="tel:{order.phone}">{order.phone}</a>
@@ -580,32 +612,42 @@
 				</div>
 			</Section>
 
-			<Section title="Ship to">
-				{#snippet actions()}
-					{#if data.can.edit && ['pending_payment', 'paid', 'packed'].includes(order.state)}
-						<button
-							type="button"
-							class="q-btn q-btn-ghost q-btn-sm"
-							onclick={() => (panel = 'address')}><Pencil /> Edit</button
-						>
-					{/if}
-				{/snippet}
-				<address class="q-card p-4 text-[14px] leading-[22px] text-q-body not-italic">
-					{order.shipTo.name}<br />
-					{order.shipTo.line1}<br />
-					{#if order.shipTo.line2}{order.shipTo.line2}<br />{/if}
-					{order.shipTo.city}
-					{order.shipTo.pincode}<br />
-					{order.shipTo.state}<br />
-					{order.shipTo.phone}
-				</address>
+			{#if offline}
 				{#if order.customerNote}
-					<div class="rounded-[10px] bg-q-muted p-3 text-[14px]">
-						<p class="text-[12px] font-medium text-q-tertiary">Note from the customer</p>
-						<p class="whitespace-pre-wrap text-q-body">{order.customerNote}</p>
-					</div>
+					<Section title="Note">
+						<p class="rounded-[10px] bg-q-muted p-3 text-[14px] whitespace-pre-wrap text-q-body">
+							{order.customerNote}
+						</p>
+					</Section>
 				{/if}
-			</Section>
+			{:else}
+				<Section title="Ship to">
+					{#snippet actions()}
+						{#if data.can.edit && ['pending_payment', 'paid', 'packed'].includes(order.state)}
+							<button
+								type="button"
+								class="q-btn q-btn-ghost q-btn-sm"
+								onclick={() => (panel = 'address')}><Pencil /> Edit</button
+							>
+						{/if}
+					{/snippet}
+					<address class="q-card p-4 text-[14px] leading-[22px] text-q-body not-italic">
+						{order.shipTo.name}<br />
+						{order.shipTo.line1}<br />
+						{#if order.shipTo.line2}{order.shipTo.line2}<br />{/if}
+						{order.shipTo.city}
+						{order.shipTo.pincode}<br />
+						{order.shipTo.state}<br />
+						{order.shipTo.phone}
+					</address>
+					{#if order.customerNote}
+						<div class="rounded-[10px] bg-q-muted p-3 text-[14px]">
+							<p class="text-[12px] font-medium text-q-tertiary">Note from the customer</p>
+							<p class="whitespace-pre-wrap text-q-body">{order.customerNote}</p>
+						</div>
+					{/if}
+				</Section>
+			{/if}
 
 			<Section title="Documents">
 				<ul class="q-card q-divide">
@@ -665,7 +707,7 @@
 				{:else}
 					<p class="text-[14px] text-q-secondary">Nothing sent yet.</p>
 				{/if}
-				{#if data.can.edit && !['pending_payment', 'cancelled'].includes(order.state)}
+				{#if data.can.edit && order.email && !offline && !['pending_payment', 'cancelled'].includes(order.state)}
 					<form method="POST" action="?/resend" class="flex gap-2" use:enhance={submitter(toaster)}>
 						<label for="o-resend" class="sr-only">Message</label>
 						<select id="o-resend" name="event" class="q-select q-select-sm">
@@ -729,6 +771,37 @@
 		<button type="submit" form="dispatch-form" class="q-btn q-btn-primary"
 			><Truck /> Mark dispatched</button
 		>
+	{/snippet}
+</Drawer>
+
+<!-- Void an offline sale -->
+<Drawer
+	open={panel === 'void'}
+	onclose={close}
+	title="Void {order.number}"
+	description="For a sale recorded by mistake. The pieces go back on sale and it leaves the reports. This cannot be undone."
+>
+	<form
+		id="void-form"
+		method="POST"
+		action="?/void"
+		class="flex flex-col gap-4"
+		use:enhance={submitter(toaster, { onSuccess: close })}
+	>
+		<Field label="Why" id="vd-reason" help="Saved on the order and in the audit log.">
+			{#snippet children({ describedBy })}<input
+					id="vd-reason"
+					name="reason"
+					class="q-input"
+					placeholder="Entered twice"
+					required
+					aria-describedby={describedBy}
+				/>{/snippet}
+		</Field>
+	</form>
+	{#snippet footer()}
+		<button type="button" class="q-btn q-btn-secondary" onclick={close}>Keep sale</button>
+		<button type="submit" form="void-form" class="q-btn q-btn-danger"><Ban /> Void sale</button>
 	{/snippet}
 </Drawer>
 

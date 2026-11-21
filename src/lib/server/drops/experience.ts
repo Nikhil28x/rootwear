@@ -19,6 +19,7 @@ import { resolveStage } from '$lib/drop/stage-resolver';
 import { scheduleFor } from '$lib/drop/schedule';
 import { resolvePrice } from '$lib/server/cart/pricing';
 import { sizeOffers } from '$lib/server/cart/availability';
+import { approvedReviews } from '$lib/server/reviews';
 
 export async function loadExperience(
 	drop: Drop,
@@ -44,7 +45,7 @@ export async function loadExperience(
 		...publicProduct
 	} = product;
 
-	const offers = await sizeOffers(product);
+	const [offers, reviews] = await Promise.all([sizeOffers(product), approvedReviews(product.id)]);
 
 	const preLaunch = drop.state === 'TEASE' || drop.state === 'REVEALED';
 	const single = drop.products.length === 1;
@@ -85,6 +86,8 @@ export async function loadExperience(
 			value: variant.id,
 			label: variantLabel(product, variant)
 		})),
+		/** Approved reviews from verified buyers (0039). Empty without a database. */
+		reviews,
 		canonicalPath: single ? `/drops/${drop.slug}` : `/drops/${drop.slug}/${product.slug}`,
 		/** §09: "cross-sell within the drop" — the other pieces, never a catalogue. */
 		alsoInDrop: drop.products

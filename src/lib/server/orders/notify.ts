@@ -39,11 +39,12 @@ export async function notifyOrder(
 	const { data } = await client
 		.from('orders')
 		.select(
-			'order_number, total_paise, ship_name, ship_phone, public_token, courier_name, tracking_ref, customer_id'
+			'order_number, total_paise, ship_name, ship_phone, public_token, courier_name, tracking_ref, customer_id, channel'
 		)
 		.eq('id', orderId)
 		.maybeSingle();
-	if (!data) return;
+	// An offline sale (0038) was handed over in person: nothing to tell anyone.
+	if (!data || (data as { channel?: string }).channel === 'offline') return;
 	const order = data as {
 		order_number: string;
 		total_paise: number;
@@ -52,13 +53,11 @@ export async function notifyOrder(
 		public_token: string;
 		courier_name: string | null;
 		tracking_ref: string | null;
-		customer_id: string;
+		customer_id: string | null;
 	};
-	const { data: customer } = await client
-		.from('customers')
-		.select('email')
-		.eq('id', order.customer_id)
-		.maybeSingle();
+	const { data: customer } = order.customer_id
+		? await client.from('customers').select('email').eq('id', order.customer_id).maybeSingle()
+		: { data: null };
 	const email = (customer as { email: string } | null)?.email;
 
 	const variables = {

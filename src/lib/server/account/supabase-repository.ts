@@ -97,12 +97,12 @@ type OrderRow = {
 	tax_paise: number;
 	total_paise: number;
 	ship_name: string;
-	ship_line1: string;
+	ship_line1: string | null;
 	ship_line2: string | null;
-	ship_city: string;
-	ship_state: string;
-	ship_pincode: string;
-	ship_phone: string;
+	ship_city: string | null;
+	ship_state: string | null;
+	ship_pincode: string | null;
+	ship_phone: string | null;
 	ship_country: string;
 	notes: string | null;
 	courier_name: string | null;
@@ -402,12 +402,13 @@ export const supabaseAccountRepository: AccountRepository = {
 			deliveredAt: ms(order.delivered_at),
 			shipTo: {
 				name: order.ship_name,
-				line1: order.ship_line1,
+				// Empty on an offline sale (0038): it was handed over in person.
+				line1: order.ship_line1 ?? '',
 				line2: order.ship_line2,
-				city: order.ship_city,
-				state: order.ship_state,
-				pincode: order.ship_pincode,
-				phone: order.ship_phone,
+				city: order.ship_city ?? '',
+				state: order.ship_state ?? '',
+				pincode: order.ship_pincode ?? '',
+				phone: order.ship_phone ?? '',
 				country: order.ship_country
 			},
 			lines: lineRows.map(toLine)

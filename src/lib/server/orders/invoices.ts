@@ -251,13 +251,14 @@ type OrderForInvoice = {
 	discount_paise: number;
 	total_paise: number;
 	ship_name: string;
-	ship_line1: string;
+	// Null on an offline sale (0038): it was handed over, not shipped.
+	ship_line1: string | null;
 	ship_line2: string | null;
-	ship_city: string;
-	ship_state: string;
-	ship_pincode: string;
-	ship_phone: string;
-	customer_id: string;
+	ship_city: string | null;
+	ship_state: string | null;
+	ship_pincode: string | null;
+	ship_phone: string | null;
+	customer_id: string | null;
 	created_at: string;
 };
 
@@ -302,7 +303,9 @@ async function loadOrder(orderId: string) {
 	const o = order as OrderForInvoice;
 	const [{ data: lines }, { data: customer }] = await Promise.all([
 		client.from('order_lines').select('*').eq('order_id', orderId),
-		client.from('customers').select('email, phone').eq('id', o.customer_id).maybeSingle()
+		o.customer_id
+			? client.from('customers').select('email, phone').eq('id', o.customer_id).maybeSingle()
+			: Promise.resolve({ data: null })
 	]);
 	return {
 		order: o,
@@ -318,18 +321,20 @@ function buyerOf(
 	order: OrderForInvoice,
 	customer: { email: string | null; phone: string | null }
 ): InvoiceParty {
-	const state = gstStateOf(order.ship_state);
+	// An offline sale has no address: sold where the seller is, so the state
+	// stays null and the invoice is treated as intra-state.
+	const state = order.ship_state ? gstStateOf(order.ship_state) : null;
 	return {
 		name: order.ship_name,
 		address: [
 			order.ship_line1,
 			order.ship_line2,
-			`${order.ship_city} ${order.ship_pincode}`,
+			[order.ship_city, order.ship_pincode].filter(Boolean).join(' '),
 			order.ship_state
 		]
 			.filter(Boolean)
 			.join(', '),
-		state: state?.name ?? order.ship_state,
+		state: state?.name ?? order.ship_state ?? '',
 		stateCode: state?.code ?? null,
 		gstin: null,
 		email: customer.email,

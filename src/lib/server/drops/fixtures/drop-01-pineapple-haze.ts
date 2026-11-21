@@ -24,9 +24,13 @@ export const DROP_01: Drop = {
 	slug: '01-pineapple-haze',
 	number: 1,
 	name: 'Pineapple Haze',
+	// A blank line splits the story into paragraphs; the last short one reads
+	// as the sign-off. Keep in step with migration 0037.
 	story:
-		'Our first growth: a tactile everyday uniform made with hemp-led fabric, quiet colour ' +
-		'and a shape designed to gather character over time.',
+		'Crafted from 30% hemp and 70% cotton, it’s built for the office, parties, the gym, and ' +
+		'everywhere in between. It gets tougher with every wash, resists sweat and odor, and ' +
+		'features a breathable waffle-knit texture that keeps you looking dope.\n\n' +
+		'Why only smoke it? Wear it too.',
 	/**
 	 * §06 state 2. TEASE is the drop's pre-launch state; LIVE is what §06 calls
 	 * the "manual push", the override an operator uses to open a drop without

@@ -434,12 +434,12 @@ export const supabaseCartRepository: CartRepository = {
 			ship: {
 				email: ((customer as { email: string } | null)?.email ?? '') as string,
 				name: order.ship_name as string,
-				line1: order.ship_line1 as string,
+				line1: (order.ship_line1 as string | null) ?? '',
 				line2: (order.ship_line2 as string | null) ?? null,
-				city: order.ship_city as string,
-				state: order.ship_state as string,
-				pincode: order.ship_pincode as string,
-				phone: order.ship_phone as string,
+				city: (order.ship_city as string | null) ?? '',
+				state: (order.ship_state as string | null) ?? '',
+				pincode: (order.ship_pincode as string | null) ?? '',
+				phone: (order.ship_phone as string | null) ?? '',
 				notes: (order.notes as string | null) ?? null
 			},
 			lines,
@@ -662,7 +662,10 @@ export const supabaseCartRepository: CartRepository = {
 	},
 
 	async forgetWebhookEvent(eventId) {
-		const { error } = await getServiceClient().from('webhook_events').delete().eq('event_id', eventId);
+		const { error } = await getServiceClient()
+			.from('webhook_events')
+			.delete()
+			.eq('event_id', eventId);
 		if (error) throw new Error(`forgetWebhookEvent failed: ${error.message}`);
 	}
 };

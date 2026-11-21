@@ -20,15 +20,18 @@ export function readOrderFilter(params: URLSearchParams): {
 		filter: {
 			// No view is "to ship", the work waiting; "all" is every paid order.
 			state:
-				raw.view === ''
-					? 'to_ship'
-					: (VIEWS as readonly string[]).includes(raw.view)
-						? (raw.view as OrderState | 'to_ship' | 'returns')
-						: undefined,
+				raw.view === 'offline'
+					? undefined
+					: raw.view === ''
+						? 'to_ship'
+						: (VIEWS as readonly string[]).includes(raw.view)
+							? (raw.view as OrderState | 'to_ship' | 'returns')
+							: undefined,
 			search: raw.q || undefined,
 			from: raw.from ? (parseIstInput(`${raw.from}T00:00`) ?? undefined) : undefined,
 			to: raw.to ? (parseIstInput(`${raw.to}T23:59`) ?? undefined) : undefined,
-			dropId: raw.drop || undefined
+			dropId: raw.drop || undefined,
+			channel: raw.view === 'offline' ? 'offline' : undefined
 		}
 	};
 }

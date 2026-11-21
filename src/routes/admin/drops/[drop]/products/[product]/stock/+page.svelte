@@ -38,7 +38,7 @@
 
 	let skuOf = $derived(new Map(product.variants.map((v) => [v.id, `${v.sku}`])));
 	const REASON_LABEL = $derived(
-		new Map<string, string>(data.reasons.map((r) => [r.value, r.label]))
+		new Map<string, string>(data.reasonLabels.map((r) => [r.value, r.label]))
 	);
 </script>
 

@@ -15,6 +15,7 @@
 		Shield,
 		ShoppingCart,
 		Sparkles,
+		Star,
 		Ticket,
 		TrendingUp,
 		Truck,
@@ -46,7 +47,8 @@
 		settings: Settings,
 		shield: Shield,
 		history: History,
-		home: House
+		home: House,
+		star: Star
 	} as const;
 
 	const Icon = $derived(ICONS[name]);

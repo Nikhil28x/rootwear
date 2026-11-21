@@ -359,11 +359,17 @@ export async function funnel(now: number, days: number): Promise<Funnel> {
 	const since = new Date(now - days * 86_400_000).toISOString();
 	const [carts, orders, paidRows, recovered] = await Promise.all([
 		client.from('carts').select('id', { count: 'exact', head: true }).gte('created_at', since),
-		client.from('orders').select('id', { count: 'exact', head: true }).gte('created_at', since),
+		// Online only: an offline sale (0038) never went through a cart.
 		client
 			.from('orders')
 			.select('id', { count: 'exact', head: true })
 			.gte('created_at', since)
+			.eq('channel', 'online'),
+		client
+			.from('orders')
+			.select('id', { count: 'exact', head: true })
+			.gte('created_at', since)
+			.eq('channel', 'online')
 			.in('state', ['paid', 'packed', 'dispatched', 'delivered', 'refunded']),
 		client
 			.from('checkout_recovery')

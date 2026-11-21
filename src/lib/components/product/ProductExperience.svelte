@@ -12,6 +12,7 @@
 	 */
 	import BuyBar from './BuyBar.svelte';
 	import ClothHero from './ClothHero.svelte';
+	import ProductReviews from './ProductReviews.svelte';
 	import { heroShotsFor } from '$lib/drop/hero-shots';
 	import { srcsetOf } from '$lib/media/responsive';
 	import DropCountdown from '$lib/DropCountdown.svelte';
@@ -44,6 +45,16 @@
 		data.displayPrice === null ? 'Price at launch' : formatInr(data.displayPrice)
 	);
 	let dropNumber = $derived(String(data.drop.number).padStart(2, '0'));
+
+	/** The story, split on blank lines. Admin can write more than one paragraph. */
+	let storyParagraphs = $derived(
+		data.drop.story
+			.split(/\n\s*\n/)
+			.map((p) => p.trim())
+			.filter(Boolean)
+	);
+	/** Past a headline's length, the story steps down to paragraph size. */
+	const STORY_DISPLAY_MAX = 160;
 
 	/** Images by the role they play on the record (§09). */
 	let byRole = $derived.by(() => {
@@ -203,8 +214,15 @@
 	{/if}
 
 	<!-- ───────── The story, in the display face. -->
-	<section id="exp-story" class="story" aria-label="The story">
-		<p class="story__text">{data.drop.story}</p>
+	<section
+		id="exp-story"
+		class="story"
+		class:story--long={storyParagraphs.join(' ').length > STORY_DISPLAY_MAX}
+		aria-label="The story"
+	>
+		{#each storyParagraphs as paragraph, i (i)}
+			<p class="story__text">{paragraph}</p>
+		{/each}
 	</section>
 
 	<!-- ───────── Front and back, offset. -->
@@ -335,6 +353,9 @@
 			</div>
 		</dl>
 	</section>
+
+	<!-- ───────── Verified buyers, once there are any. -->
+	<ProductReviews summary={data.reviews} />
 
 	<!-- ───────── Care, returns, shipping: one line each. -->
 	<section class="info" aria-label="Care, returns and shipping">
@@ -598,6 +619,24 @@
 		line-height: 1.05;
 		letter-spacing: -0.03em;
 		text-wrap: balance;
+	}
+	.story__text + .story__text {
+		margin-top: 0.6em;
+	}
+	/* A story longer than a headline steps down a size, so it reads as a
+	   paragraph instead of a wall of display type. The closing line stays big. */
+	.story--long .story__text {
+		max-width: 34ch;
+		font-size: clamp(1.5rem, 2.8vw, 2.6rem);
+		line-height: 1.15;
+		letter-spacing: -0.02em;
+		text-wrap: pretty;
+	}
+	.story--long .story__text:last-child:not(:first-child) {
+		margin-top: 1em;
+		font-size: clamp(2rem, 4.6vw, 4.4rem);
+		line-height: 1.05;
+		letter-spacing: -0.03em;
 	}
 
 	/* ── Front and back ───────────────────────────────────── */

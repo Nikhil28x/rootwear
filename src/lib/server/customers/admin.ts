@@ -35,8 +35,8 @@ type OrderRow = {
 	total_paise: number;
 	ship_name: string;
 	ship_phone: string | null;
-	ship_city: string;
-	ship_state: string;
+	ship_city: string | null;
+	ship_state: string | null;
 	created_at: string;
 	attribution: Attribution | null;
 };
@@ -69,7 +69,7 @@ function summarise(customer: CustomerRow, orders: OrderRow[]): CustomerSummary {
 		email: customer.email,
 		name: latest?.ship_name ?? null,
 		phone: latest?.ship_phone ?? customer.phone,
-		city: latest ? `${latest.ship_city}, ${latest.ship_state}` : null,
+		city: latest ? [latest.ship_city, latest.ship_state].filter(Boolean).join(', ') || null : null,
 		orders: paid.length,
 		spent: paise(paid.reduce((n, o) => n + Number(o.total_paise), 0)),
 		firstOrderAt: paid.length ? Date.parse(paid[paid.length - 1].created_at) : null,
@@ -276,7 +276,10 @@ export async function getCustomer(id: string): Promise<CustomerDetail | null> {
 			.slice(0, 30),
 		addresses: [
 			...new Set(
-				orders.map((o) => `${o.ship_line1}, ${o.ship_city} ${o.ship_pincode}, ${o.ship_state}`)
+				orders
+					// An offline sale (0038) has no address.
+					.filter((o) => o.ship_line1)
+					.map((o) => `${o.ship_line1}, ${o.ship_city} ${o.ship_pincode}, ${o.ship_state}`)
 			)
 		].map((line) => ({ line })),
 		campaign: describeTouch(firstTouch)

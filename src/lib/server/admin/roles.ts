@@ -29,6 +29,7 @@ export const ADMIN_SECTIONS = [
 	'leads',
 	'customers',
 	'contact',
+	'reviews',
 	'coupons',
 	'broadcasts',
 	'influencers',
@@ -55,6 +56,7 @@ const SECTION_PERMISSION: Record<AdminSection, PermissionKey> = {
 	leads: 'leads.view',
 	customers: 'customers.view',
 	contact: 'leads.view',
+	reviews: 'reviews.moderate',
 	coupons: 'marketing.edit',
 	broadcasts: 'marketing.edit',
 	influencers: 'marketing.edit',
@@ -116,7 +118,8 @@ export type AdminNavIcon =
 	| 'settings'
 	| 'shield'
 	| 'history'
-	| 'home';
+	| 'home'
+	| 'star';
 
 export type AdminNavItem = {
 	readonly section: AdminSection;
@@ -161,6 +164,7 @@ const NAV: readonly AdminNavGroup[] = [
 			{ section: 'leads', href: '/admin/leads', label: 'Leads', icon: 'inbox' },
 			{ section: 'customers', href: '/admin/customers', label: 'Customers', icon: 'users' },
 			{ section: 'contact', href: '/admin/contact', label: 'Contact', icon: 'message' },
+			{ section: 'reviews', href: '/admin/reviews', label: 'Reviews', icon: 'star' },
 			{ section: 'submissions', href: '/admin/submissions', label: 'Form inbox', icon: 'file' },
 			{ section: 'demand', href: '/admin/demand', label: 'Demand', icon: 'trending' }
 		]
@@ -200,6 +204,7 @@ const BUILT = new Set<AdminSection>([
 	'leads',
 	'customers',
 	'contact',
+	'reviews',
 	'coupons',
 	'broadcasts',
 	'influencers',

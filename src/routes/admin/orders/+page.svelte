@@ -8,6 +8,7 @@
 		Printer,
 		Receipt,
 		Search,
+		Store,
 		Tag,
 		X
 	} from '@lucide/svelte';
@@ -40,6 +41,7 @@
 		{ href: '/admin/orders?view=dispatched', label: 'Dispatched', count: data.counts.dispatched },
 		{ href: '/admin/orders?view=returns', label: 'Returns', count: data.counts.returns || null },
 		{ href: '/admin/orders?view=all', label: 'All paid' },
+		{ href: '/admin/orders?view=offline', label: 'Offline sales' },
 		{
 			href: '/admin/orders?view=pending_payment',
 			label: 'Unpaid',
@@ -64,6 +66,10 @@
 	>
 		{#snippet actions()}
 			<a href={exportUrl} class="q-btn q-btn-secondary"><Download /> Export CSV</a>
+			{#if data.canEdit}
+				<a href="/admin/orders/offline" class="q-btn q-btn-primary"><Store /> Record offline sale</a
+				>
+			{/if}
 		{/snippet}
 	</PageHeader>
 
@@ -202,6 +208,7 @@
 							<td>
 								<div class="flex flex-wrap gap-1.5">
 									<Chip label={status.label} tone={status.tone} />
+									{#if order.channel === 'offline'}<Chip label="Offline" tone="neutral" />{/if}
 									{#if order.openReturn}<Chip label="Return open" tone="warning" />{/if}
 								</div>
 								{#if order.trackingRef}<p class="mt-1 text-[12px] text-q-tertiary">

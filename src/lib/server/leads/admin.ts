@@ -684,18 +684,20 @@ export async function markWonByOrder(orderId: string): Promise<void> {
 		.eq('id', orderId)
 		.maybeSingle();
 	if (!data) return;
-	const order = data as { customer_id: string; ship_phone: string | null; order_number: string };
-	const { data: customer } = await client
-		.from('customers')
-		.select('email')
-		.eq('id', order.customer_id)
-		.maybeSingle();
+	const order = data as {
+		customer_id: string | null;
+		ship_phone: string | null;
+		order_number: string;
+	};
+	const { data: customer } = order.customer_id
+		? await client.from('customers').select('email').eq('id', order.customer_id).maybeSingle()
+		: { data: null };
 	const email = (customer as { email: string } | null)?.email?.toLowerCase() ?? null;
 	const phone = normalisePhone(order.ship_phone);
 	const ors = [
 		email ? eq('email', email) : null,
 		phone ? eq('phone', phone) : null,
-		eq('customer_id', order.customer_id)
+		order.customer_id ? eq('customer_id', order.customer_id) : null
 	].filter(Boolean);
 	const { data: leads } = await client
 		.from('leads')
@@ -751,6 +753,9 @@ export async function sourceReport(
 			.from('orders')
 			.select('id, total_paise, attribution, state')
 			.gte('created_at', since)
+			// Offline sales (0038) came from no campaign; counting them would
+			// swell the "no attribution" row.
+			.eq('channel', 'online')
 			.in('state', ['paid', 'packed', 'dispatched', 'delivered'])
 			.limit(5000)
 	]);

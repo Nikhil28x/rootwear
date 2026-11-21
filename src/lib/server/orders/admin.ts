@@ -25,6 +25,17 @@ export class OrderError extends Error {}
 export type OrderState =
 	'pending_payment' | 'paid' | 'packed' | 'dispatched' | 'delivered' | 'cancelled' | 'refunded';
 
+/** Where the sale happened. Offline sales are recorded in admin (0038). */
+export type OrderChannel = 'online' | 'offline';
+
+export const OFFLINE_PAYMENT_METHODS = [
+	{ value: 'cash', label: 'Cash' },
+	{ value: 'upi', label: 'UPI' },
+	{ value: 'card', label: 'Card' },
+	{ value: 'bank_transfer', label: 'Bank transfer' }
+] as const;
+export type OfflinePaymentMethod = (typeof OFFLINE_PAYMENT_METHODS)[number]['value'];
+
 export const ORDER_STATES: readonly OrderState[] = [
 	'pending_payment',
 	'paid',
@@ -38,7 +49,8 @@ export const ORDER_STATES: readonly OrderState[] = [
 type OrderRow = {
 	id: string;
 	order_number: string;
-	customer_id: string;
+	customer_id: string | null;
+	channel: OrderChannel;
 	state: OrderState;
 	subtotal_paise: number;
 	shipping_paise: number;
@@ -46,12 +58,13 @@ type OrderRow = {
 	tax_paise: number;
 	total_paise: number;
 	ship_name: string;
-	ship_line1: string;
+	// Null only on an offline order (0038): nothing ships.
+	ship_line1: string | null;
 	ship_line2: string | null;
-	ship_city: string;
-	ship_state: string;
-	ship_pincode: string;
-	ship_phone: string;
+	ship_city: string | null;
+	ship_state: string | null;
+	ship_pincode: string | null;
+	ship_phone: string | null;
 	ship_country: string;
 	notes: string | null;
 	courier_name: string | null;
@@ -83,12 +96,12 @@ export type ShipTo = {
 function shipTo(row: OrderRow): ShipTo {
 	return {
 		name: row.ship_name,
-		line1: row.ship_line1,
+		line1: row.ship_line1 ?? '',
 		line2: row.ship_line2,
-		city: row.ship_city,
-		state: row.ship_state,
-		pincode: row.ship_pincode,
-		phone: row.ship_phone
+		city: row.ship_city ?? '',
+		state: row.ship_state ?? '',
+		pincode: row.ship_pincode ?? '',
+		phone: row.ship_phone ?? ''
 	};
 }
 
@@ -100,6 +113,7 @@ export type OrderListItem = {
 	readonly id: string;
 	readonly number: string;
 	readonly state: OrderState;
+	readonly channel: OrderChannel;
 	readonly email: string;
 	readonly name: string;
 	readonly city: string;
@@ -119,6 +133,7 @@ export type OrderFilter = {
 	readonly to?: number;
 	readonly dropId?: string;
 	readonly customerId?: string;
+	readonly channel?: OrderChannel;
 };
 
 export const ORDER_PAGE_SIZE = 50;
@@ -206,6 +221,7 @@ export async function listOrders(
 		query = query.in('id', ids.length ? ids : ['00000000-0000-0000-0000-000000000000']);
 	}
 	if (filter.customerId) query = query.eq('customer_id', filter.customerId);
+	if (filter.channel) query = query.eq('channel', filter.channel);
 	if (filter.from) query = query.gte('created_at', new Date(filter.from).toISOString());
 	if (filter.to) query = query.lte('created_at', new Date(filter.to).toISOString());
 
@@ -224,7 +240,9 @@ export async function listOrders(
 		client
 			.from('customers')
 			.select('id, email')
-			.in('id', [...new Set(rows.map((r) => r.customer_id))]),
+			.in('id', [
+				...new Set(rows.map((r) => r.customer_id).filter((c): c is string => c !== null))
+			]),
 		client
 			.from('returns')
 			.select('order_id')
@@ -249,9 +267,10 @@ export async function listOrders(
 				id: row.id,
 				number: row.order_number,
 				state: row.state,
-				email: emails.get(row.customer_id) ?? '',
+				channel: row.channel ?? 'online',
+				email: row.customer_id ? (emails.get(row.customer_id) ?? '') : '',
 				name: row.ship_name,
-				city: row.ship_city,
+				city: row.ship_city ?? (row.channel === 'offline' ? 'In person' : ''),
 				total: money(row.total_paise),
 				pieces: mine.reduce((n, l) => n + l.quantity, 0),
 				isPreOrder: mine.some((l) => l.reservation_id !== null),
@@ -308,6 +327,7 @@ export type OrderPayment = {
 	readonly kind: 'order' | 'deposit' | 'balance';
 	readonly state: string;
 	readonly amount: Paise;
+	readonly gateway: string;
 	readonly gatewayPaymentId: string | null;
 	readonly createdAt: number;
 };
@@ -354,7 +374,10 @@ export type OrderDetail = {
 	readonly id: string;
 	readonly number: string;
 	readonly state: OrderState;
-	readonly customerId: string;
+	readonly channel: OrderChannel;
+	/** For an offline sale: how the buyer paid. */
+	readonly paymentMethod: string | null;
+	readonly customerId: string | null;
 	readonly email: string;
 	readonly phone: string | null;
 	readonly shipTo: ShipTo;
@@ -453,7 +476,9 @@ export async function getOrder(id: string): Promise<OrderDetail | null> {
 	const [linesRes, customerRes, notesRes, returnsRes, documents, messages, otherRes] =
 		await Promise.all([
 			client.from('order_lines').select('*').eq('order_id', id),
-			client.from('customers').select('email, phone').eq('id', row.customer_id).maybeSingle(),
+			row.customer_id
+				? client.from('customers').select('email, phone').eq('id', row.customer_id).maybeSingle()
+				: Promise.resolve({ data: null }),
 			client
 				.from('order_notes')
 				.select('*')
@@ -466,12 +491,14 @@ export async function getOrder(id: string): Promise<OrderDetail | null> {
 				.order('created_at', { ascending: false }),
 			documentsForOrder(id),
 			messagesFor('order', id),
-			client
-				.from('orders')
-				.select('id', { count: 'exact', head: true })
-				.eq('customer_id', row.customer_id)
-				.neq('id', id)
-				.neq('state', 'pending_payment')
+			row.customer_id
+				? client
+						.from('orders')
+						.select('id', { count: 'exact', head: true })
+						.eq('customer_id', row.customer_id)
+						.neq('id', id)
+						.neq('state', 'pending_payment')
+				: Promise.resolve({ count: 0 })
 		]);
 
 	const lineRows = (linesRes.data ?? []) as {
@@ -505,10 +532,12 @@ export async function getOrder(id: string): Promise<OrderDetail | null> {
 			kind: OrderPayment['kind'];
 			state: string;
 			amount_paise: number;
+			gateway: string;
 			gateway_payment_id: string | null;
 			created_at: string;
 		}[]
 	).map((p) => ({
+		gateway: p.gateway,
 		id: p.id,
 		kind: p.kind,
 		state: p.state,
@@ -591,6 +620,11 @@ export async function getOrder(id: string): Promise<OrderDetail | null> {
 		id: row.id,
 		number: row.order_number,
 		state: row.state,
+		channel: row.channel ?? 'online',
+		paymentMethod:
+			row.channel === 'offline'
+				? (payments.find((p) => p.kind === 'order')?.gateway ?? null)
+				: null,
 		customerId: row.customer_id,
 		email: customer.email,
 		phone: row.ship_phone || customer.phone,
@@ -660,7 +694,9 @@ export async function getOrder(id: string): Promise<OrderDetail | null> {
 		messages,
 		captured: paise(captured),
 		refunded: paise(refunded),
-		refundable: paise(Math.max(0, captured - refunded)),
+		// An offline sale's money changed hands in person: it is undone by
+		// voiding the sale, never by a gateway refund.
+		refundable: paise(row.channel === 'offline' ? 0 : Math.max(0, captured - refunded)),
 		isPreOrder: reservationIds.length > 0,
 		otherOrders: otherRes.count ?? 0
 	};
@@ -682,6 +718,20 @@ async function stateOf(id: string): Promise<OrderState> {
 		.single();
 	if (error || !data) throw new OrderError('That order no longer exists.');
 	return (data as { state: OrderState }).state;
+}
+
+const OFFLINE_REFUSAL =
+	'This was an offline sale. Nothing ships and no gateway took the money: void the sale instead.';
+
+/** Refuses an online-only action (fulfilment, refunds, returns) on an offline sale. */
+async function assertOnline(id: string): Promise<void> {
+	const { data } = await getServiceClient()
+		.from('orders')
+		.select('channel')
+		.eq('id', id)
+		.maybeSingle();
+	if ((data as { channel?: OrderChannel } | null)?.channel === 'offline')
+		throw new OrderError(OFFLINE_REFUSAL);
 }
 
 /** Marks paid orders packed. Returns how many moved; others are left as they were. */
@@ -776,6 +826,7 @@ export async function undoFulfilment(input: {
 	orderId: string;
 	actor: string;
 }): Promise<OrderState> {
+	await assertOnline(input.orderId);
 	const state = await stateOf(input.orderId);
 	const back: Partial<Record<OrderState, { state: OrderState; clear: Record<string, null> }>> = {
 		packed: { state: 'paid', clear: { packed_at: null } },
@@ -875,6 +926,7 @@ export async function refund(input: {
 		throw new OrderError('Enter an amount to refund.');
 	const order = await getOrder(input.orderId);
 	if (!order) throw new OrderError('That order no longer exists.');
+	if (order.channel === 'offline') throw new OrderError(OFFLINE_REFUSAL);
 	if (input.amount > Number(order.refundable)) {
 		throw new OrderError(
 			`At most ₹${(Number(order.refundable) / 100).toLocaleString('en-IN')} can be refunded on this order.`
@@ -993,6 +1045,7 @@ export async function cancelOrder(input: {
 }): Promise<void> {
 	const order = await getOrder(input.orderId);
 	if (!order) throw new OrderError('That order no longer exists.');
+	if (order.channel === 'offline') throw new OrderError(OFFLINE_REFUSAL);
 	if (!['pending_payment', 'paid', 'packed'].includes(order.state)) {
 		throw new OrderError(
 			'Only an order that has not been dispatched can be cancelled. Record a return instead.'
@@ -1087,6 +1140,7 @@ export async function createReturn(input: {
 	exchangeVariantId: string | null;
 	actor: string;
 }): Promise<string> {
+	await assertOnline(input.orderId);
 	const order = await getOrder(input.orderId);
 	if (!order) throw new OrderError('That order no longer exists.');
 	if (!['dispatched', 'delivered'].includes(order.state)) {
@@ -1363,4 +1417,101 @@ export async function onOrderPaidByToken(publicToken: string): Promise<void> {
 		.eq('public_token', publicToken)
 		.maybeSingle();
 	if (data) await onOrderPaid((data as { id: string }).id);
+}
+
+/* ------------------------------------------------------------------------ */
+/* Offline sales (0038)                                                      */
+/* ------------------------------------------------------------------------ */
+
+export type OfflineSaleInput = {
+	/** One per form render, so a double submit returns the same order. */
+	readonly idempotencyKey: string;
+	readonly variantId: string;
+	readonly quantity: number;
+	/** What the buyer actually paid, in paise. Below the price is a discount. */
+	readonly collected: number;
+	readonly paymentMethod: OfflinePaymentMethod;
+	readonly soldAt: Date;
+	readonly buyerName: string | null;
+	readonly buyerPhone: string | null;
+	readonly buyerEmail: string | null;
+	readonly notes: string | null;
+	readonly actor: string;
+};
+
+/**
+ * Records a sale made in person as a delivered order: stock comes off the
+ * same count the website sells from (through the stock ledger), the price
+ * follows the founder's-price rule exactly as checkout does, and a captured
+ * payment puts it in the revenue report. Sends nothing to anyone.
+ */
+export async function recordOfflineSale(
+	input: OfflineSaleInput
+): Promise<{ id: string; number: string; replayed: boolean }> {
+	if (!OFFLINE_PAYMENT_METHODS.some((m) => m.value === input.paymentMethod))
+		throw new OrderError('Pick how the buyer paid.');
+	if (!Number.isInteger(input.quantity) || input.quantity < 1 || input.quantity > 25)
+		throw new OrderError('Enter how many pieces were sold.');
+	if (!Number.isInteger(input.collected) || input.collected < 0)
+		throw new OrderError('Enter the amount collected.');
+	if (Number.isNaN(input.soldAt.getTime())) throw new OrderError('Enter the date of the sale.');
+	const email = input.buyerEmail?.trim() || null;
+	if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
+		throw new OrderError('That email address does not look right.');
+
+	const { data, error } = await getServiceClient().rpc('record_offline_sale', {
+		p_idempotency_key: input.idempotencyKey,
+		p_variant_id: input.variantId,
+		p_quantity: input.quantity,
+		p_collected_paise: input.collected,
+		p_payment_method: input.paymentMethod,
+		p_sold_at: input.soldAt.toISOString(),
+		p_buyer_name: input.buyerName,
+		p_buyer_phone: input.buyerPhone,
+		p_buyer_email: email,
+		p_notes: input.notes,
+		p_actor: input.actor
+	});
+	// P0001/P0002 carry a sentence meant for the person at the form.
+	if (error) {
+		if (error.code === 'P0001' || error.code === 'P0002') throw new OrderError(error.message);
+		throw new Error(`offline sale failed: ${error.message}`);
+	}
+	const result = (Array.isArray(data) ? data[0] : data) as {
+		status: 'committed' | 'replayed' | 'out_of_stock';
+		order_id: string | null;
+		order_number: string | null;
+	};
+	if (result.status === 'out_of_stock' || !result.order_id || !result.order_number)
+		throw new OrderError('There are not that many pieces left in that size.');
+	if (result.status === 'committed')
+		await writeAudit(input.actor, 'offline sale recorded', 'order', result.order_id, {
+			variant: input.variantId,
+			quantity: input.quantity,
+			collected: input.collected,
+			method: input.paymentMethod
+		});
+	return {
+		id: result.order_id,
+		number: result.order_number,
+		replayed: result.status === 'replayed'
+	};
+}
+
+/** Undoes an offline sale recorded by mistake: the pieces go back on sale. */
+export async function voidOfflineSale(input: {
+	orderId: string;
+	reason: string;
+	actor: string;
+}): Promise<void> {
+	const reason = input.reason.trim();
+	if (!reason) throw new OrderError('Say why the sale is being voided.');
+	const { data, error } = await getServiceClient().rpc('void_offline_sale', {
+		p_order_id: input.orderId,
+		p_reason: reason,
+		p_actor: input.actor
+	});
+	if (error) throw new Error(`void failed: ${error.message}`);
+	if (!data) throw new OrderError('Only an offline sale that is not already voided can be voided.');
+	await writeAudit(input.actor, 'offline sale voided', 'order', input.orderId, { reason });
 }
