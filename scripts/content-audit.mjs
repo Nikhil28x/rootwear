@@ -11,13 +11,13 @@
  * removed must not itself trip the audit.
  */
 import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { join, extname } from 'node:path';
+import { join, extname, sep } from 'node:path';
 
 const ROOT = 'src';
 const SKIP_FILES = new Set(['src/lib/content/claims.ts']);
 
 const claims = readFileSync('src/lib/content/claims.ts', 'utf8');
-const TERMS = [...claims.matchAll(/^\t'([^']+)',?$/gm)].map((m) => m[1]);
+const TERMS = [...claims.matchAll(/^\t'([^']+)',?\r?$/gm)].map((m) => m[1]);
 
 if (TERMS.length === 0) {
 	console.error('content-audit: could not read BANNED_CLAIM_TERMS');
@@ -43,7 +43,8 @@ const findings = [];
 
 for (const file of walk(ROOT)) {
 	if (!['.svelte', '.ts', '.js'].includes(extname(file))) continue;
-	if (SKIP_FILES.has(file)) continue;
+	// Compare with forward slashes: on Windows join() gives backslashes.
+	if (SKIP_FILES.has(file.split(sep).join('/'))) continue;
 
 	const text = stripComments(readFileSync(file, 'utf8'));
 	const lower = text.toLowerCase();
