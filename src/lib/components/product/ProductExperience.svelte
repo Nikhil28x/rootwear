@@ -21,7 +21,8 @@
 	import { resultFor } from '$lib/components/drop/demand-result';
 	import { formatInr } from '$lib/money';
 	import { FIT_DISCLAIMER, chartFor, type Size } from '$lib/drop/sizes';
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
+	import { rupees, track } from '$lib/tracking/meta-pixel';
 	import { RETURNS_WORDING } from '$lib/content/returns';
 	import type { Experience } from '$lib/server/drops/experience';
 
@@ -39,6 +40,24 @@
 	});
 
 	let product = $derived(data.product);
+
+	// Meta pixel: one ViewContent per piece shown (the component stays mounted
+	// when moving between pieces, so this follows the slug, not the mount).
+	// A primitive, so a data reload (invalidateAll after an add) doesn't re-send.
+	let viewedSlug = $derived(product.slug);
+	$effect(() => {
+		const slug = viewedSlug;
+		untrack(() => {
+			const price = data.displayPrice;
+			track('ViewContent', {
+				content_ids: [slug],
+				content_type: 'product_group',
+				content_name: product.name,
+				content_category: data.drop.name,
+				...(price === null ? {} : { value: rupees(price), currency: 'INR' })
+			});
+		});
+	});
 	/** Front and back cutouts with baked maps, when this piece has them. */
 	let heroShots = $derived(heroShotsFor(data.drop.slug, product.slug));
 	let price = $derived(
@@ -451,6 +470,7 @@
 	offerNote={data.offer?.note ?? ''}
 	thumb={byRole.lead}
 	dropSlug={data.drop.slug}
+	unitPrice={data.displayPrice}
 	onSale={data.onSale}
 	notifyOpen={data.notifyOpen}
 	finished={data.finished}

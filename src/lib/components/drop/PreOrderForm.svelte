@@ -2,6 +2,8 @@
 	import Field from '$lib/components/ui/Field.svelte';
 	import Button from '$lib/components/ui/Button.svelte';
 	import { resultFor } from './demand-result';
+	import { untrack } from 'svelte';
+	import { trackLead } from '$lib/tracking/meta-pixel';
 
 	/**
 	 * A pre-order signup: name, email, phone, size.
@@ -30,6 +32,11 @@
 
 	let result = $derived(resultFor(form, 'preorder', dropSlug));
 	let problem = $derived(result && !result.ok ? result : null);
+	// Meta pixel: keyed on the signup's id, so a data reload doesn't re-send.
+	let leadId = $derived(result?.ok ? result.trackingId : null);
+	$effect(() => {
+		if (leadId) untrack(() => trackLead(result));
+	});
 
 	// Echoed back so a failed submit does not make anyone retype what was fine.
 	let name = $state('');

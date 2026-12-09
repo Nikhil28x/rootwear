@@ -1,12 +1,14 @@
 <script lang="ts">
 	import './layout.css';
 	import { page } from '$app/state';
-	import { onNavigate } from '$app/navigation';
+	import { afterNavigate, onNavigate } from '$app/navigation';
 	import { setCart } from '$lib/cart/cart.svelte';
 	import SiteHeader from '$lib/components/SiteHeader.svelte';
 	import SiteFooter from '$lib/components/SiteFooter.svelte';
 	import NavLoader from '$lib/components/NavLoader.svelte';
 	import ConnectionNotice from '$lib/components/ConnectionNotice.svelte';
+	import ConsentBanner from '$lib/components/ConsentBanner.svelte';
+	import { startTracking, trackPageView } from '$lib/tracking/meta-pixel';
 	import { BRAND_THEME_COLOR } from '$lib/brand';
 
 	let { children, data } = $props();
@@ -95,6 +97,16 @@
 		});
 	});
 
+	/*
+	 * The Meta pixel's PageView, sent here rather than by the pixel's own
+	 * history listener so a page whose URL is a key is reported under a
+	 * neutral path. A no-op without consent, and outside the storefront.
+	 */
+	afterNavigate(() => {
+		startTracking();
+		trackPageView();
+	});
+
 	let surface = $derived(
 		LIGHT_ROUTES.some((r) => page.route.id?.startsWith(r)) ? 'light' : 'dark'
 	) as 'light' | 'dark';
@@ -156,6 +168,7 @@
 <!-- Between pages, on every route: a top bar and a breathing veil. -->
 <NavLoader />
 {#if !isAdmin}<ConnectionNotice />{/if}
+{#if !isAdmin}<ConsentBanner />{/if}
 
 <!-- One footer for every route, the landing lockup included. -->
 {#if isHome}

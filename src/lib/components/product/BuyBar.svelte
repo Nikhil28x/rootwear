@@ -27,6 +27,7 @@
 	import type { SizeOffer } from '$lib/components/drop/types';
 	import { FIT_DISCLAIMER } from '$lib/drop/sizes';
 	import { COOKIES_BLOCKED_MESSAGE, cookiesBlocked } from '$lib/checkout/cookies';
+	import { rupees, track } from '$lib/tracking/meta-pixel';
 
 	let {
 		offers,
@@ -37,6 +38,7 @@
 		offerNote = '',
 		thumb = null,
 		dropSlug,
+		unitPrice = null,
 		onSale,
 		notifyOpen,
 		finished,
@@ -58,6 +60,8 @@
 		offerNote?: string;
 		thumb?: { url: string; alt: string } | null;
 		dropSlug: string;
+		/** The same price in paise, for the Meta pixel. Null while hidden. */
+		unitPrice?: number | null;
 		onSale: boolean;
 		notifyOpen: boolean;
 		finished: boolean;
@@ -165,9 +169,17 @@
 		}
 		adding = true;
 		problem = '';
+		const added = selectedOffer;
 
 		return async ({ result }) => {
 			if (result.type === 'redirect') {
+				track('AddToCart', {
+					content_ids: [added.sku],
+					content_type: 'product',
+					content_name: productName,
+					contents: [{ id: added.sku, quantity: 1 }],
+					...(unitPrice == null ? {} : { value: rupees(unitPrice), currency: 'INR' })
+				});
 				// Buy now: in the cart, straight on to checkout.
 				await goto('/checkout/information', { invalidateAll: true });
 				adding = false;

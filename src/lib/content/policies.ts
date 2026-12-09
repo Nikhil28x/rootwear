@@ -209,8 +209,8 @@ const PRIVACY: PolicyBlock[] = [
 		type: 'paragraph',
 		text:
 			'We never see or store your card number, UPI ID or bank details — payment is handled ' +
-			'by our payment provider. We don’t buy data about you, we don’t sell yours, and we ' +
-			'don’t track you across other sites.'
+			'by our payment provider. We don’t buy data about you and we don’t sell yours. ' +
+			'Unless you allow advertising cookies (below), we don’t track you across other sites.'
 	},
 	{ type: 'heading', text: 'Cookies and measurement' },
 	{
@@ -218,7 +218,18 @@ const PRIVACY: PolicyBlock[] = [
 		text:
 			'We use only the cookies the site needs to work — one for your cart and one for your ' +
 			'session — unless you agree to more. Analytics and advertising cookies are off until ' +
-			'you opt in, and you can turn them off again at any time.'
+			'you opt in, and you can turn them off again at any time from “Cookie settings” in ' +
+			'the footer.'
+	},
+	{
+		type: 'paragraph',
+		text:
+			'If you allow them, we use the Meta pixel (from Meta Platforms, which runs Facebook and ' +
+			'Instagram) to see which of our ads bring people here. It tells Meta which of our pages ' +
+			'you view and when you add to cart, start checkout, place an order (its value and the ' +
+			'items, not your name, address or contact details) or sign up for a drop. Meta may link ' +
+			'this to your Facebook or Instagram account under its own privacy policy. We never send ' +
+			'it the link to your order, and it doesn’t run in your account pages.'
 	},
 	{ type: 'heading', text: 'Your rights under the DPDP Act, 2023' },
 	{

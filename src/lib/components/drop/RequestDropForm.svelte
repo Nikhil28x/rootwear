@@ -21,6 +21,8 @@
 	import DemandField from './DemandField.svelte';
 	import ConsentCheck from './ConsentCheck.svelte';
 	import { resultFor } from './demand-result';
+	import { untrack } from 'svelte';
+	import { trackLead } from '$lib/tracking/meta-pixel';
 
 	let {
 		dropSlug,
@@ -45,6 +47,11 @@
 	let mine = $derived(resultFor(form, 'request', dropSlug));
 	let problem = $derived(mine && !mine.ok ? mine : null);
 	let done = $derived(mine && mine.ok ? mine : null);
+	// Meta pixel: keyed on the signup's id, so a data reload doesn't re-send.
+	let leadId = $derived(done?.trackingId ?? null);
+	$effect(() => {
+		if (leadId) untrack(() => trackLead(done));
+	});
 
 	let muted = $derived(surface === 'light' ? 'text-forest/70' : 'text-stone-400');
 	let faint = $derived(surface === 'light' ? 'text-forest/70' : 'text-stone-400');

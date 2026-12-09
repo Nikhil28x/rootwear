@@ -12,6 +12,7 @@
 	import { invalidateAll } from '$app/navigation';
 	import { page } from '$app/state';
 	import { formatInr, multiplyPaise } from '$lib/money';
+	import { active, rupees, track } from '$lib/tracking/meta-pixel';
 	import { RETURNS_WORDING } from '$lib/content/returns';
 	import { FIT_DISCLAIMER } from '$lib/drop/sizes';
 	import {
@@ -66,6 +67,44 @@
 		if (order.state !== 'pending_payment' && (page.data.cartLines?.length ?? 0) > 0) {
 			void invalidateAll();
 		}
+	});
+
+	/*
+	 * Meta pixel: Purchase, once per paid order. This page is also the link in
+	 * every later email, so only a fresh order counts (placed within a day),
+	 * and this browser remembers which it has reported. The event id lets
+	 * Meta drop a repeat from another device. The URL Meta sees has no token
+	 * (see $lib/tracking/meta-pixel).
+	 */
+	const PAID = ['paid', 'packed', 'dispatched', 'delivered'];
+	const FRESH_MS = 24 * 60 * 60 * 1000;
+	$effect(() => {
+		if (!PAID.includes(order.state)) return;
+		if (data.serverNow - order.placedAtMs > FRESH_MS) return;
+		if (!active()) return;
+		const key = 'rw-purchase-' + order.orderNumber;
+		try {
+			if (localStorage.getItem(key)) return;
+			localStorage.setItem(key, '1');
+		} catch {
+			// Storage blocked: report it; Meta's event id dedupe still applies.
+		}
+		track(
+			'Purchase',
+			{
+				content_ids: order.lines.map((line) => line.sku),
+				content_type: 'product',
+				contents: order.lines.map((line) => ({
+					id: line.sku,
+					quantity: line.quantity,
+					item_price: rupees(line.unitPrice)
+				})),
+				num_items: order.lines.reduce((sum, line) => sum + line.quantity, 0),
+				value: rupees(order.total),
+				currency: 'INR'
+			},
+			'purchase-' + order.orderNumber
+		);
 	});
 
 	let shortLabel = $derived(STATE_LABEL[order.state] ?? order.state);

@@ -9,7 +9,8 @@
 	 * attributes below are the browser's copy of the same expressions, so a
 	 * mistake is caught before a round trip — not instead of one.
 	 */
-	import { untrack } from 'svelte';
+	import { onMount, untrack } from 'svelte';
+	import { rupees, track } from '$lib/tracking/meta-pixel';
 	import { enhance } from '$lib/forms/enhance';
 	import { page } from '$app/state';
 	import '$lib/components/checkout/checkout.css';
@@ -40,6 +41,20 @@
 	 * the round trip and the inputs never lost them.
 	 */
 	const seed = untrack(() => (form && 'values' in form ? form.values : data.values));
+
+	// Meta pixel: once per arrival at checkout (a return from a cancelled
+	// payment lands on this same mounted page, and isn't a new checkout).
+	onMount(() => {
+		const { lines, totals } = data.cart;
+		track('InitiateCheckout', {
+			content_ids: lines.map((line) => line.sku),
+			content_type: 'product',
+			contents: lines.map((line) => ({ id: line.sku, quantity: line.quantity })),
+			num_items: lines.reduce((sum, line) => sum + line.quantity, 0),
+			value: rupees(totals.total),
+			currency: 'INR'
+		});
+	});
 
 	let values = $state<AddressValues>({ ...seed });
 	let submitting = $state(false);

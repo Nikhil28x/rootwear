@@ -17,6 +17,8 @@
 	import DemandField from './DemandField.svelte';
 	import ConsentCheck from './ConsentCheck.svelte';
 	import { resultFor } from './demand-result';
+	import { untrack } from 'svelte';
+	import { trackLead } from '$lib/tracking/meta-pixel';
 
 	let {
 		dropSlug,
@@ -44,6 +46,11 @@
 	let mine = $derived(resultFor(form, 'notify', variantId));
 	let problem = $derived(mine && !mine.ok ? mine : null);
 	let done = $derived(mine && mine.ok ? mine : null);
+	// Meta pixel: keyed on the signup's id, so a data reload doesn't re-send.
+	let leadId = $derived(done?.trackingId ?? null);
+	$effect(() => {
+		if (leadId) untrack(() => trackLead(done));
+	});
 
 	let title = $derived(
 		productName ? `Notify me — ${productName}, ${size}` : `Notify me when ${size} returns`

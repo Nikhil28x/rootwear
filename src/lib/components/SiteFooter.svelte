@@ -9,6 +9,7 @@
 		displayValue,
 		isPlaceholder
 	} from '$lib/content/business';
+	import { consent } from '$lib/tracking/consent.svelte';
 
 	/**
 	 * One footer for the whole site: the wordmark, contact, the links and the
@@ -60,6 +61,11 @@
 					{#each policies.filter((policy) => !['shipping', 'returns', 'size-guide', 'faq', 'track-order'].includes(policy.slug)) as policy (policy.slug)}
 						<li><a href="/policies/{policy.slug}">{policy.title}</a></li>
 					{/each}
+					<li>
+						<button type="button" class="foot__btn" onclick={() => (consent.asking = true)}>
+							Cookie settings
+						</button>
+					</li>
 				</ul>
 			</div>
 		</nav>
@@ -164,6 +170,16 @@
 		transition: color 0.2s;
 	}
 	.foot ul a:hover {
+		color: var(--cream);
+	}
+	.foot__btn {
+		padding: 0;
+		font-size: 15px;
+		text-align: left;
+		color: var(--muted);
+		transition: color 0.2s;
+	}
+	.foot__btn:hover {
 		color: var(--cream);
 	}
 	.foot__studio {
